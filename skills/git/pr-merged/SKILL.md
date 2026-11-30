@@ -1,135 +1,105 @@
 ---
 name: pr-merged
-description: Post-merge cleanup for one PR you've already merged on GitHub and whose remote branch you've already deleted. Verifies the PR actually shows MERGED, closes any linked issue with a summary comment (if not already closed with one), deletes the local branch (and its worktree, if any), prunes the remote-tracking ref, and fast-forwards the base branch if it's checked out. Use when told something like "pr <N> merged, remote branch deleted, cleanup locally", "PR <N> merged and branch deleted, clean up locally", or via "/pr-merged <N>". This is the same routine as create-pr's own Step 8 (post-merge cleanup), extracted so it can be triggered standalone, in a fresh session, without create-pr having opened the PR earlier in the same conversation.
-argument-hint: '<PR-number> [<owner>/<repo>]'
+description: Post-merge cleanup for one or more PRs you've already merged on GitHub. For EACH PR, the same way: verifies it shows MERGED, links it to every related issue (branch ticket number, closing keywords and issue references in the title, body and commits) with a comment, closes the issues the PR finished, then removes the local branch, its worktree and the remote branch (only when provably merged and clean), prunes remote-tracking refs, and fast-forwards the base branch. Accepts several PR numbers or URLs, or "all PRs in this session". Use when told something like "pr <N> merged, clean up", "PRs 70, 71, 72 merged", or via "/pr-merged <N> [<N> ...]". Same routine as create-pr's own post-merge cleanup, extracted so it can run standalone in a fresh session.
+argument-hint: '<PR-number|URL> [<PR-number|URL> ...] [<owner>/<repo>]'
 ---
 
 # PR Merged — Post-Merge Cleanup
 
-Runs after you've already merged a PR on GitHub's side and deleted its remote branch yourself. This skill only does the _local_ half: verify, close the linked issue, delete the local branch/worktree, prune the stale remote-tracking ref, fast-forward the base branch.
+Runs after you've merged PRs on GitHub. Per PR it does the whole job, in this order: verify merged, link and close every related issue, delete the local branch, worktree and remote branch, prune refs, fast-forward the base branch. Nothing is left for you to do by hand: a merged PR that leaves a branch, a worktree or an unlinked issue behind is a bug in this routine.
 
-`create-pr`'s own Step 8 delegates to this skill rather than duplicating this logic. If you're editing the cleanup routine, edit it here, not there.
-
-Step 4's own branch/worktree cleanup delegates to `reap-ticket-branches` rather than reimplementing it, so this path and the "issue closed without a merged PR" path share one implementation. See that skill's `SKILL.md` if you're editing the discovery or classification logic itself.
+`create-pr`'s own post-merge step delegates here. Step 4 delegates to `reap-ticket-branches --delete` (one implementation shared with the "issue closed without a merged PR" path); edit the deletion rules there, not here.
 
 ---
 
 ## Arguments
 
-`/pr-merged <PR-number>`: repo inferred from conversation context (a PR/branch discussed earlier in this session) or from the current working directory's git remote, if unambiguous. `/pr-merged <PR-number> <owner>/<repo>`: explicit repo — use when it can't be inferred, or to be unambiguous in a multi-repo session.
+`/pr-merged <PR> [<PR> ...] [<owner>/<repo>]`: one or more PR numbers or full PR URLs, separated by spaces or commas. A URL carries its own repo, so a list may mix repos; a bare number takes the explicit `<owner>/<repo>` if given, else the repo inferred in Step 1.
 
-If invoked via the trigger phrase (not the explicit slash form) and no PR number is stated, ask for it — never guess a PR number.
+`/pr-merged all PRs in this session` (or "every PR we opened"): build the list yourself from this conversation (every PR opened, pushed to or reported merged here, with its repo), say the list back in one line, then run it. Never guess a number that is not in the conversation.
+
+**Every PR in the list gets the identical full procedure below.** Do not do fewer steps for the second PR than for the first, do not skip the issue linking or the branch cleanup because "it is a batch", and do not stop the batch when one PR fails (not merged, no issue, a branch kept): record it and go on. Group by repo only for Step 6 (one fast-forward per repo, after all its PRs). End with the Step 7 table.
+
+If invoked by the trigger phrase and no PR number is stated or inferable, ask for it.
 
 ---
 
 ## Step 1: Identify the PR and repo
 
-If `<owner>/<repo>` was passed explicitly, use it. Otherwise, try to infer it:
-
-1. Check the current working directory: `git remote get-url origin` (parse `owner/repo` out of the URL).
-2. Check recent conversation context for a repo this PR number was discussed against.
-
-If both are silent or conflict, ask:
-
-> "Which repo is PR #<N> in? (owner/repo)"
-
-Do not guess between two candidate repos.
+For each PR: use the URL's repo, or the explicit `<owner>/<repo>`, or infer it from `git remote get-url origin` or the conversation. If both are silent or conflict, ask; never guess between two repos.
 
 ---
 
-## Step 2: Verify merged (mandatory — do not skip)
-
-```sh
-gh pr view <N> --repo <owner>/<repo> --json state,mergedAt,headRefName,title,body,baseRefName
-```
-
-**Do not proceed past this point on an unconfirmed claim.** If `state` is not `MERGED`, stop and tell the user what the actual state is (`OPEN`, `CLOSED` without merging, or not found) — do not perform any of the steps below.
-
-Make the stop mechanical, not something you read off the output. `gh pr view` exits 0 for an open PR too, so a cleanup chained after it with `&&` runs anyway. Run the check as its own command, or gate on the value:
+## Step 2: Verify merged (mandatory, per PR)
 
 ```sh
 STATE=$(gh pr view <N> --repo <owner>/<repo> --json state --jq .state)
-[ "$STATE" = "MERGED" ] || { echo "PR #<N> is $STATE, not merged: stopping"; exit 1; }
+[ "$STATE" = "MERGED" ] || { echo "PR #<N> is $STATE, not merged: skipping this PR"; }
 ```
 
-Never put Step 4's worktree removal or branch deletion in the same command as this check.
-
-Save `headRefName` (the branch) and `baseRefName` (the base) for the rest of this skill.
+Then, only if merged: `gh pr view <N> --repo <owner>/<repo> --json mergedAt,headRefName,baseRefName,title,body,commits`. Save `headRefName` and `baseRefName`. A PR that is not `MERGED` gets no later step at all (no issue closing, no deletion); report its real state and continue with the rest of the list. Never chain a deletion after the state check with `&&`: `gh pr view` exits 0 for an open PR.
 
 ---
 
-## Step 3: Close the linked issue(s) with a summary comment
+## Step 3: Link and close ALL related issues
 
-Call `/check-pr-link <N> <owner>/<repo>` to resolve the issue and learn whether a link already
-exists — do not reimplement its resolution/detection logic here.
+A PR is linked to **every** issue it relates to, not just one. Build the set per PR:
 
-If it reports **no tracked issue**, skip this step silently — not every PR closes one.
+1. The ticket number in the branch name, per `link-pr-to-issue` Step 2 (an 8-digit `YYYYMMDD` date prefix is not a ticket number).
+2. Every issue reference in the PR title and body, and in the PR's commit messages: `Closes|Fixes|Resolves|Refs|Part of|Implements #N`, `owner/repo#N`, and full issue URLs.
+3. Any issue in the PR's repo or its tracker repo (`.issue-tracker-config.json`) whose body or comments already cite this PR.
 
-If it reports **not linked**, call `/link-pr-to-issue <N> <owner>/<repo>` first to establish the
-link (native keyword same-repo, issue-side comment cross-repo), then continue below.
+For **each** issue in the set:
 
-Whether the link was already there or was just established, fetch the issue's current state:
+- Run `/check-pr-link <N> <owner>/<repo>`; if it reports **not linked**, run `/link-pr-to-issue` for that issue (native `Closes` keyword same-repo; an issue-side comment `Implemented by <owner>/<repo>#<N>` cross-repo). A merged PR must leave a link on every one of its issues.
+- Then decide open or closed on the issue's own state of work: **close** it (with a one or two sentence summary comment and the fully-qualified PR link) when nothing remains, meaning every acceptance box is done or the PR says it finishes the ticket; **leave it open** with a comment saying what shipped and what is left when the PR delivered only a part. Never close an issue whose boxes are still open just because a linked PR merged; never leave one open that the PR finished.
+- If the issue is already closed with a substantive comment that names the PR, nothing to add.
 
-```sh
-gh issue view <N> --repo <issue-repo> --json state,comments
-```
-
-- **If the issue is already closed with a substantive comment** (mentions the PR, summarises what shipped): nothing to do.
-- **If the issue is already closed but with no comment, or only GitHub's own auto-close event**: add one now.
-- **If the issue is still open** (same-repo auto-close hasn't fired yet, or it's cross-repo and closing is always manual): close it explicitly.
-
-```sh
-gh issue close <N> --repo <issue-repo> --comment "<one or two sentences: what shipped, link to PR <pr-owner>/<pr-repo>#<N>>"
-```
-
-When closing a cross-repo reference, use the fully-qualified PR link in the comment (`owner/repo#N`) since the issue lives in a different repo than the reader is looking at.
+If the set is empty (a chore bump or docs-only PR with no references anywhere), say "no related issue" and move on; that is the only case in which an unlinked merged PR is acceptable.
 
 ---
 
-## Step 4: Clean up the branch and worktree
-
-Run the reaper in direct-branch mode, since the branch is already known from Step 1:
+## Step 4: Delete the branch, worktree and remote branch
 
 ```sh
-npx tsx "{{SKILLS_ROOT}}/scripts/reap-ticket-branches.ts" --branch <headRefName> --repo <path-to-this-repo>
+npx tsx "{{SKILLS_ROOT}}/scripts/reap-ticket-branches.ts" --branch <headRefName> --repo <path-to-this-repo> --delete
 ```
 
-It reports whether the branch lives in a dedicated worktree, whether it is the branch currently checked out (in which case switch to `<baseRefName>` first with `git checkout <baseRefName>`: you cannot delete a branch you're standing on), and its classification against GitHub. Since Step 2 already confirmed this PR is `MERGED`, run the reported `git worktree remove` command if one is listed, then the safe `git branch -d` command. The reaper's own force-delete fallback is for the unmerged case and should not be needed here; if `-d` refuses anyway, that is a real signal worth investigating (most often a squash-merge rewriting history so the safe-delete check can't see the ancestry) before falling back to `-D`.
+`--delete` removes, in order, the clean worktree (never forced), the local branch and the remote branch, but only when it can prove the work is merged: the branch tip is already in the default branch, or the tip is exactly the head of this merged PR (a squash or rebase merge, where `git branch -d` would refuse though nothing is lost). It keeps, and says why, a branch with an open PR, a protected branch (`main`, `master`, and anything in `REAP_PROTECTED_BRANCHES`), a dirty worktree, a checked-out branch, or one with commits the PR never contained. Add `--keep-remote` only if told to leave the remote branch.
 
-If the branch doesn't exist locally at all (already cleaned up, or this session never had it checked out), skip this step. Not an error.
+Do not remove a worktree or delete a branch by hand in place of this, and do not reach for `-D` yourself: if the script keeps a branch, report its reason in the table and leave it for the owner. If the branch is the one checked out, `git checkout <baseRefName>` first (stash nothing, move nothing: if that is not clean, stop and report). A branch that no longer exists locally is already clean, not an error.
 
 ---
 
-## Step 5: Prune the remote-tracking ref
-
-The remote branch is already gone (deleted by the user before invoking this skill) — clean up the now-stale local reference to it:
+## Step 5: Prune remote-tracking refs
 
 ```sh
-git fetch origin --prune
+git -C <repo> fetch origin --prune
 ```
+
+(`--delete` already prunes; run it once per repo anyway.)
 
 ---
 
-## Step 6: Fast-forward the base branch
+## Step 6: Fast-forward the base branch (once per repo, after all its PRs)
 
-If `<baseRefName>` is checked out locally (including just now, from Step 4's switch):
+If `<baseRefName>` is checked out in the repo's main working copy:
 
 ```sh
-git pull --ff-only origin <baseRefName>
+git -C <repo> pull --ff-only origin <baseRefName>
 ```
 
-Use `--ff-only`, never a regular pull/merge — if it's not a clean fast-forward, something unexpected has happened locally; stop and surface it rather than merging over it.
+Never a regular pull or merge: if it is not a clean fast-forward, stop for that repo and surface it.
 
 ---
 
 ## Step 7: Report back
 
-Report, concisely:
+One table, one row per PR, so a batch reads at a glance:
 
-- PR state confirmed (`MERGED`, with merge date)
-- Issue closed: number + link, or "no linked issue found"
-- Branch/worktree deleted (or "already gone, nothing to clean up")
-- Remote-tracking ref pruned
-- Base branch fast-forwarded to `<sha>` (or "not checked out, skipped")
+| PR | Merged | Issues (linked / closed / left open) | Local branch | Worktree | Remote branch | Kept because |
+| -- | ------ | ------------------------------------ | ------------ | -------- | ------------- | ------------ |
 
-If this skill is invoked multiple times in one session (e.g. cleaning up several PRs in sequence, per the user's own workflow), each invocation is independent — run the full process again for the next PR number, don't assume repo/branch state carries over.
+then one line per repo: base branch fast-forwarded to `<sha>` or skipped (why). Anything in "Kept because" or any PR with no related issue is named plainly, not buried.
+
+Each invocation is independent: do not assume repo or branch state carries over from an earlier run.

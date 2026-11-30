@@ -30,8 +30,9 @@ Resolve the issue using **exactly `link-pr-to-issue`'s Step 2** (branch-name tic
 same-repo lookup → `.issue-tracker-config.json` tracker-repo fallback). Do not reimplement that
 logic here — if it needs to change, it changes in one place.
 
-If `link-pr-to-issue`'s Step 2 finds no ticket number at all, stop and report "no tracked issue —
-nothing to check."
+That step can resolve **several** issues for one PR (branch ticket number plus every issue the
+PR's title, body or commits name); run Steps 2 to 4 below for each and report them one per line.
+If it finds none at all, stop and report "no tracked issue — nothing to check."
 
 ---
 
