@@ -1,12 +1,12 @@
 ---
 name: reap-ticket-branches
-description: "Find local git branches and worktrees left behind by a ticket that was closed or abandoned without a merged PR of its own, and report what is safe to remove. Read-only: prints findings and the exact git commands to run, never deletes anything itself. Classifies each match via a GitHub PR lookup (merged / open / no PR found) when a GitHub remote is available. Use when told something like \"check for stale branches for ticket 841\", \"clean up leftover worktrees from issue 840\", or via \"/reap-ticket-branches 841\"."
-argument-hint: '(--ticket <ref> | --branch <name>) --repo <path> [--repo <path> ...]'
+description: "Find local git branches and worktrees left behind by a ticket that was closed or abandoned without a merged PR of its own, and report what is safe to remove. Read-only by default: prints findings and the exact git commands to run. With `--delete` it removes only what it can prove is merged (worktree, local branch, remote branch) and reports why it kept anything else. Classifies each match via a GitHub PR lookup (merged / open / no PR found) when a GitHub remote is available. Use when told something like \"check for stale branches for ticket 841\", \"clean up leftover worktrees from issue 840\", or via \"/reap-ticket-branches 841\"."
+argument-hint: '(--ticket <ref> | --branch <name>) --repo <path> [--repo <path> ...] [--delete [--keep-remote]]'
 ---
 
 # Reap Ticket Branches
 
-Closing a ticket that never had a merged PR (superseded, abandoned, fixed a different way) has no natural cleanup trigger the way a PR merge does. This skill fills that gap: given a ticket reference, it finds every local branch or worktree still hanging around because of it, classifies each one against GitHub, and tells you exactly what to run to clean it up. It never runs a destructive command itself: that stays a deliberate, visible action, not something buried inside a script.
+Closing a ticket that never had a merged PR (superseded, abandoned, fixed a different way) has no natural cleanup trigger the way a PR merge does. This skill fills that gap: given a ticket reference, it finds every local branch or worktree still hanging around because of it, classifies each one against GitHub, and tells you exactly what to run to clean it up. By default it runs nothing destructive. With `--delete` it acts, but only on branches it can prove are merged; see below.
 
 `pr-merged`'s own branch/worktree cleanup step delegates here too (see its `SKILL.md`), so both paths (merged-via-PR and closed-without-a-PR) share one implementation instead of two copies that can drift apart.
 
@@ -47,7 +47,17 @@ The script is read-only. It prints, for every match:
 
 ---
 
-## Step 2: Review and run the recommended commands
+## Deleting what is provably merged (`--delete`)
+
+`--delete` is what `pr-merged` uses. For each match it removes, in order, the worktree (only if clean, never forced), the local branch, and the remote branch (skip that last one with `--keep-remote`), and only when **provably merged**: the branch tip is already contained in the default branch, or the tip is exactly the head commit of the merged PR (the squash and rebase merge case, where plain `git branch -d` refuses even though the work landed, and which is how merged branches used to pile up). It keeps and explains: a branch with an open PR (an open PR beats an older merged one, so a reused branch is never reaped), a protected branch (`main`, `master`, `develop`, `trunk`, plus any listed in the `REAP_PROTECTED_BRANCHES` environment variable, comma-separated), a dirty worktree, the checked-out branch, and any branch with commits the merged PR did not contain.
+
+```sh
+npx tsx "{{SKILLS_ROOT}}/scripts/reap-ticket-branches.ts" --branch <name> --repo <path> --delete
+```
+
+Anything it keeps is yours to judge; never override with `-D` by hand without confirming the branch is really abandoned.
+
+## Step 2: Review and run the recommended commands (report-only mode)
 
 For a **merged** branch, the script recommends the safe `git branch -d` (refuses if somehow still unmerged, which would be worth investigating on its own).
 

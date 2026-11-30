@@ -39,10 +39,14 @@ reference rather than reimplementing it.
 
 1. Extract a ticket number from `headRefName` using this repo's branch-prefix convention (see
    `create-pr`'s prefix table, plus the common short form `feat/`):
-   `^(feature|feat|fix|chore|refactor|docs)/(\d+)-`. If no number matches,
-   **stop here** — report "no ticket number in branch name, nothing to link" and treat the PR as
-   out of scope. This is not a failure: not every PR (a chore bump, a docs fix, this very skill's
-   own incident-log housekeeping) has a tracked issue behind it.
+   `^(feature|feat|fix|chore|refactor|docs|test)/(\d+)-`, **ignoring an 8-digit `YYYYMMDD` date prefix**
+   (`feature/20261130-change-log-read` has no ticket number: `20261130` is a date, not an issue).
+   Also collect every issue the PR itself names: `Closes|Fixes|Resolves|Refs|Part of|Implements #N`,
+   `owner/repo#N` and issue URLs in its title, body and commit messages. A PR can implement
+   several issues, and **every one of them gets linked** (run Step 3 once per issue). Only if the
+   branch name and the PR text name nothing at all, **stop here** — report "no issue referenced,
+   nothing to link" and treat the PR as out of scope. This is not a failure: not every PR (a
+   chore bump, a docs fix) has a tracked issue behind it.
 2. Try the PR's own repo first: `gh issue view <N> --repo <owner>/<repo>`.
 3. If not found there, read `.issue-tracker-config.json` from the repo root (gitignored, never
    committed — same convention as `sync-core`'s `.sync-config.json` and `canary-publish`'s
@@ -61,7 +65,7 @@ reference rather than reimplementing it.
 5. If the issue still isn't found anywhere, report which repos were checked and stop — do not
    guess or fabricate an issue number.
 
-The result of this step is `<issue-repo>` and `<issue-number>`, plus whether the relationship is
+The result of this step is a list of (`<issue-repo>`, `<issue-number>`) pairs, each with whether the relationship is
 **same-repo** (`<issue-repo> == <owner>/<repo>`) or **cross-repo**.
 
 ---

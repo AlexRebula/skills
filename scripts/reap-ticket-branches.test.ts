@@ -14,6 +14,9 @@ import {
   parseWorktreePorcelain,
   recommendedCommands,
   formatReport,
+  isProvablyMerged,
+  reapFinding,
+  PROTECTED_BRANCHES,
   type BranchFinding,
 } from './reap-ticket-branches';
 
@@ -24,12 +27,12 @@ import {
 describe('parseArgs', () => {
   it('parses --ticket and one or more --repo flags', () => {
     const args = parseArgs(['--ticket', '841', '--repo', '/a', '--repo', '/b']);
-    expect(args).toEqual({ ticket: '841', branch: null, repos: ['/a', '/b'] });
+    expect(args).toEqual({ ticket: '841', branch: null, repos: ['/a', '/b'], deleteMerged: false, keepRemote: false });
   });
 
   it('parses --branch mode', () => {
     const args = parseArgs(['--branch', 'fix/841-foo', '--repo', '/a']);
-    expect(args).toEqual({ ticket: null, branch: 'fix/841-foo', repos: ['/a'] });
+    expect(args).toEqual({ ticket: null, branch: 'fix/841-foo', repos: ['/a'], deleteMerged: false, keepRemote: false });
   });
 
   it('throws when neither --ticket nor --branch is given', () => {
@@ -297,5 +300,100 @@ describe('findBranchesInRepo (regression: does not leak ambient GIT_* env into i
 
     expect(findings).toHaveLength(1);
     expect(findings[0].branch).toBe('fix/841-hero-background');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Deleting only what is provably merged
+// ---------------------------------------------------------------------------
+
+describe('parseArgs --delete', () => {
+  it('turns on deleting and, separately, keeping the remote branch', () => {
+    expect(parseArgs(['--branch', 'a', '--repo', '/r', '--delete'])).toMatchObject({ deleteMerged: true, keepRemote: false });
+    expect(parseArgs(['--branch', 'a', '--repo', '/r', '--delete', '--keep-remote'])).toMatchObject({ deleteMerged: true, keepRemote: true });
+  });
+});
+
+describe('isProvablyMerged', () => {
+  const base = { prState: 'none' as const, prHeadOid: null, tip: 'aaa', containedInBase: false };
+  it('is true when the tip is already in the default branch', () => {
+    expect(isProvablyMerged({ ...base, containedInBase: true })).toBe(true);
+  });
+  it('is true for a squash or rebase merge whose PR head is exactly the branch tip', () => {
+    expect(isProvablyMerged({ ...base, prState: 'merged', prHeadOid: 'aaa' })).toBe(true);
+  });
+  it('is false when the branch has commits the merged PR did not contain', () => {
+    expect(isProvablyMerged({ ...base, prState: 'merged', prHeadOid: 'bbb' })).toBe(false);
+  });
+  it('is false with no merged PR and the tip outside the default branch', () => {
+    expect(isProvablyMerged(base)).toBe(false);
+    expect(isProvablyMerged({ ...base, prState: 'open', prHeadOid: 'aaa' })).toBe(false);
+  });
+});
+
+describe('reapFinding (integration, real git, no remote)', () => {
+  let dir: string;
+  const git = (args: string[], cwd = dir) => execFileSync('git', args, { cwd, encoding: 'utf8', env: cleanGitEnv() }).trim();
+  const finding = (branch: string, extra: Partial<BranchFinding> = {}): BranchFinding => ({
+    repoPath: dir, branch, commit: '', tip: git(['rev-parse', branch]), worktreePath: null, isCurrentlyCheckedOut: false,
+    prState: 'unavailable', prNumber: null, prUrl: null, prHeadOid: null, ...extra,
+  });
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'reap-delete-'));
+    git(['init', '-q', '-b', 'main']);
+    git(['config', 'user.email', 't@t.t']); git(['config', 'user.name', 't']);
+    git(['commit', '-q', '--allow-empty', '-m', 'init']);
+    git(['update-ref', 'refs/remotes/origin/main', 'main']);
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it('removes a branch already contained in the default branch, and its clean worktree', () => {
+    git(['branch', 'feature/done']);
+    const wt = join(dir, '..', `${dir.split('/').pop()}-wt`);
+    git(['worktree', 'add', '-q', wt, 'feature/done']);
+    const out = reapFinding(finding('feature/done', { worktreePath: wt }), { keepRemote: true });
+    expect(out.keptBecause).toBeNull();
+    expect(git(['branch', '--list', 'feature/done'])).toBe('');
+    rmSync(wt, { recursive: true, force: true });
+  });
+
+  it('keeps a branch with commits that are not in the default branch, even if a PR once merged', () => {
+    git(['checkout', '-q', '-b', 'feature/extra']);
+    git(['commit', '-q', '--allow-empty', '-m', 'unmerged work']);
+    git(['checkout', '-q', 'main']);
+    const out = reapFinding(finding('feature/extra', { prState: 'merged', prHeadOid: 'someotheroid' }));
+    expect(out.keptBecause).toMatch(/not provably merged/);
+    expect(git(['branch', '--list', 'feature/extra'])).not.toBe('');
+  });
+
+  it('removes a squash-merged branch whose tip is exactly the merged PR head, using -D', () => {
+    git(['checkout', '-q', '-b', 'feature/squashed']);
+    git(['commit', '-q', '--allow-empty', '-m', 'squashed away']);
+    git(['checkout', '-q', 'main']);
+    const f = finding('feature/squashed');
+    const out = reapFinding({ ...f, prState: 'merged', prHeadOid: f.tip }, { keepRemote: true });
+    expect(out.keptBecause).toBeNull();
+    expect(out.removed).toContain('local branch (-D)');
+  });
+
+  it('keeps a branch whose worktree has uncommitted changes', () => {
+    git(['branch', 'feature/dirty']);
+    const wt = join(dir, '..', `${dir.split('/').pop()}-dirty`);
+    git(['worktree', 'add', '-q', wt, 'feature/dirty']);
+    execFileSync('sh', ['-c', 'echo x > new.txt'], { cwd: wt });
+    const out = reapFinding(finding('feature/dirty', { worktreePath: wt }));
+    expect(out.keptBecause).toMatch(/uncommitted/);
+    expect(git(['branch', '--list', 'feature/dirty'])).not.toBe('');
+    git(['worktree', 'remove', '--force', wt]);
+  });
+
+  it('never touches an open PR, a protected branch or the checked-out branch', () => {
+    git(['branch', 'feature/open']);
+    expect(reapFinding(finding('feature/open', { prState: 'open', prNumber: 7 })).keptBecause).toMatch(/open PR #7/);
+    expect(PROTECTED_BRANCHES).toEqual(expect.arrayContaining(['main', 'master']));
+    expect(reapFinding(finding('main')).keptBecause).toMatch(/protected/);
+    git(['branch', 'feature/here']);
+    expect(reapFinding(finding('feature/here', { isCurrentlyCheckedOut: true })).keptBecause).toMatch(/checked out/);
   });
 });
