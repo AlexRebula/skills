@@ -344,10 +344,11 @@ export function reapFinding(finding: BranchFinding, { keepRemote = false }: { ke
     out.removed.push(`worktree ${finding.worktreePath}`);
   }
 
-  // `-d` when git itself agrees it is merged; `-D` only after the PR-head check above proved nothing is lost.
-  const flag = containedInBase ? '-d' : '-D';
-  if (tryRunGit(finding.repoPath, ['branch', flag, finding.branch]) === null) return { ...out, keptBecause: `git branch ${flag} refused` };
-  out.removed.push(`local branch (${flag})`);
+  // Force delete, and only here: the proof above (tip contained in origin's default branch, or tip equal to the merged PR's
+  // head) is stronger than the safe delete's check, which compares against the local checked-out branch. That branch is
+  // usually behind origin right after a merge, so the safe delete refuses a branch origin already contains.
+  if (tryRunGit(finding.repoPath, ['branch', '-D', finding.branch]) === null) return { ...out, keptBecause: 'the force delete was refused' };
+  out.removed.push('local branch');
 
   if (!keepRemote && tryRunGit(finding.repoPath, ['ls-remote', '--exit-code', '--heads', 'origin', finding.branch]) !== null) {
     if (tryRunGit(finding.repoPath, ['push', 'origin', '--delete', finding.branch]) !== null) out.removed.push('remote branch');
@@ -361,7 +362,11 @@ export function reapFinding(finding: BranchFinding, { keepRemote = false }: { ke
 export function formatReapReport(outcomes: ReapOutcome[]): string {
   if (outcomes.length === 0) return 'No matching local branches or worktrees found.';
   return outcomes
-    .map((o) => (o.keptBecause ? `KEPT   ${o.branch}: ${o.keptBecause}` : `REAPED ${o.branch}: ${o.removed.join(', ')}`))
+    .map((o) => {
+      if (!o.keptBecause) return `REAPED ${o.branch}: ${o.removed.join(', ')}`;
+      const done = o.removed.length ? ` (already removed: ${o.removed.join(', ')})` : '';
+      return `KEPT   ${o.branch}: ${o.keptBecause}${done}`;
+    })
     .join('\n');
 }
 

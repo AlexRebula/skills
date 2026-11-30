@@ -55,7 +55,7 @@ The script is read-only. It prints, for every match:
 npx tsx "{{SKILLS_ROOT}}/scripts/reap-ticket-branches.ts" --branch <name> --repo <path> --delete
 ```
 
-Anything it keeps is yours to judge; never override with `-D` by hand without confirming the branch is really abandoned.
+The local branch is removed with a force delete, and only after the proof above: the safe delete compares against the local checked-out branch, which is usually behind origin right after a merge, so it would refuse a branch origin already contains. If a step is refused after an earlier one succeeded (say the worktree is already gone), the report names what was removed. Anything it keeps is yours to judge; never force-delete a kept branch by hand without confirming it is really abandoned.
 
 ## Step 2: Review and run the recommended commands (report-only mode)
 
