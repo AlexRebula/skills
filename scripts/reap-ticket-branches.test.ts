@@ -16,6 +16,7 @@ import {
   formatReport,
   isProvablyMerged,
   reapFinding,
+  formatReapReport,
   PROTECTED_BRANCHES,
   type BranchFinding,
 } from './reap-ticket-branches';
@@ -358,6 +359,22 @@ describe('reapFinding (integration, real git, no remote)', () => {
     rmSync(wt, { recursive: true, force: true });
   });
 
+  it('removes a branch that origin already contains even while the local main is still behind origin', () => {
+    git(['checkout', '-q', '-b', 'feature/behind']);
+    git(['commit', '-q', '--allow-empty', '-m', 'landed on origin']);
+    git(['update-ref', 'refs/remotes/origin/main', 'feature/behind']);
+    git(['checkout', '-q', 'main']);
+    const out = reapFinding(finding('feature/behind'), { keepRemote: true });
+    expect(out.keptBecause).toBeNull();
+    expect(git(['branch', '--list', 'feature/behind'])).toBe('');
+  });
+
+  it('reports what it already removed when a later step is refused', () => {
+    expect(formatReapReport([{ branch: 'b', repoPath: '/r', removed: ['worktree /w'], keptBecause: 'the force delete was refused' }])).toBe(
+      'KEPT   b: the force delete was refused (already removed: worktree /w)',
+    );
+  });
+
   it('keeps a branch with commits that are not in the default branch, even if a PR once merged', () => {
     git(['checkout', '-q', '-b', 'feature/extra']);
     git(['commit', '-q', '--allow-empty', '-m', 'unmerged work']);
@@ -374,7 +391,7 @@ describe('reapFinding (integration, real git, no remote)', () => {
     const f = finding('feature/squashed');
     const out = reapFinding({ ...f, prState: 'merged', prHeadOid: f.tip }, { keepRemote: true });
     expect(out.keptBecause).toBeNull();
-    expect(out.removed).toContain('local branch (-D)');
+    expect(out.removed).toContain('local branch');
   });
 
   it('keeps a branch whose worktree has uncommitted changes', () => {
