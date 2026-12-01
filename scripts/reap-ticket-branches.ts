@@ -27,17 +27,26 @@
  * authenticated, or the repo has no GitHub remote: the git-level findings
  * are still reported.
  *
- * `--delete` makes it act, but only on branches it can PROVE are merged: the branch tip is
- * already contained in the repo's default branch, or the tip is exactly the head commit of a
- * merged PR (the squash/rebase-merge case, where `git branch -d` refuses even though the work
- * landed). For those it removes the clean worktree (never forced), the local branch and,
- * unless `--keep-remote` is passed, the remote branch. It never touches a branch with an open
- * PR, a protected branch, a dirty worktree, a checked-out branch, or one with commits the PR
- * never contained: those are reported as KEPT with the reason.
+ * `--delete` makes it act, but only on branches it can PROVE are merged, by any of three proofs:
+ * the branch tip is already contained in the repo's default branch; the tip is exactly the head
+ * commit of a merged PR; or every commit on the branch is patch-equivalent to a commit already in
+ * the default branch (`git cherry`, or the branch's combined diff matching one default-branch
+ * commit's patch id: the squash-merge and rewritten-history cases, where `git branch -d` refuses
+ * even though the work landed). For those it removes the clean worktree (never forced) and the
+ * local branch together, or neither, and, only with `--delete-remote`, the remote branch. It never
+ * touches a branch with an open PR, a protected branch, a dirty worktree, a checked-out branch,
+ * or one with commits found nowhere else: those are reported as KEPT with the reason.
+ *
+ * `--scan-merged` is the read-only decision list over one or more repos: per repo, the provably
+ * merged branches (safe to remove), branches with commits found nowhere else, worktrees with
+ * uncommitted changes and detached worktrees. Add `--delete` to also remove the provably merged
+ * ones. `--protect <branch>` (repeatable, or comma-separated) names extra branches that are never
+ * touched; the default branch is always protected.
  *
  * Usage:
  *   npx tsx scripts/reap-ticket-branches.ts --ticket 841 --repo <path> [--repo <path> ...]
- *   npx tsx scripts/reap-ticket-branches.ts --branch fix/841-foo --repo <path> [--delete [--keep-remote]]
+ *   npx tsx scripts/reap-ticket-branches.ts --branch fix/841-foo --repo <path> [--delete [--delete-remote]] [--protect <b>]
+ *   npx tsx scripts/reap-ticket-branches.ts --scan-merged --repo <path> [--repo <path> ...] [--protect <b>] [--delete [--delete-remote]]
  *
  * Exit codes:
  *   0: ran successfully (regardless of whether anything was found)
@@ -91,8 +100,12 @@ export interface CliArgs {
   repos: string[];
   /** Remove what is provably merged instead of only reporting it. */
   deleteMerged: boolean;
-  /** With deleteMerged: leave the remote branch alone. */
-  keepRemote: boolean;
+  /** With deleteMerged: also delete the remote branch (never done otherwise). */
+  deleteRemote: boolean;
+  /** Read-only decision list over every given repo instead of a ticket or branch lookup. */
+  scanMerged: boolean;
+  /** Extra branch names that are never touched, on top of the built-in protected list. */
+  protect: string[];
 }
 
 export function parseArgs(argv: string[]): CliArgs {
@@ -100,12 +113,19 @@ export function parseArgs(argv: string[]): CliArgs {
   let ticket: string | null = null;
   let branch: string | null = null;
   let deleteMerged = false;
-  let keepRemote = false;
+  let deleteRemote = false;
+  let scanMerged = false;
+  const protect: string[] = [];
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--delete') deleteMerged = true;
-    if (arg === '--keep-remote') keepRemote = true;
+    if (arg === '--delete-remote') deleteRemote = true;
+    if (arg === '--scan-merged') scanMerged = true;
+    if (arg === '--protect' && argv[i + 1]) {
+      protect.push(...argv[++i].split(',').map((b) => b.trim()).filter(Boolean));
+      continue;
+    }
     if (arg === '--ticket' && argv[i + 1]) {
       ticket = argv[++i];
     } else if (arg === '--branch' && argv[i + 1]) {
@@ -115,17 +135,17 @@ export function parseArgs(argv: string[]): CliArgs {
     }
   }
 
-  if (!ticket && !branch) {
-    throw new Error('Pass either --ticket <ref> or --branch <name>.');
+  if (!ticket && !branch && !scanMerged) {
+    throw new Error('Pass either --ticket <ref> or --branch <name> (or --scan-merged).');
   }
-  if (ticket && branch) {
-    throw new Error('Pass only one of --ticket or --branch, not both.');
+  if ((ticket && branch) || (scanMerged && (ticket || branch))) {
+    throw new Error('Pass only one of --ticket, --branch or --scan-merged.');
   }
   if (repos.length === 0) {
     throw new Error('Pass at least one --repo <path>.');
   }
 
-  return { ticket, branch, repos, deleteMerged, keepRemote };
+  return { ticket, branch, repos, deleteMerged, deleteRemote, scanMerged, protect };
 }
 
 // ---------------------------------------------------------------------------
@@ -301,13 +321,53 @@ export const PROTECTED_BRANCHES: readonly string[] = [
 ];
 
 /**
- * True only when nothing on the branch can be lost: its tip is already in the default branch, or its tip is exactly the
- * head commit of a merged PR (a squash or rebase merge leaves the tip outside the default branch's history, so
- * `git branch -d` refuses even though the work landed).
+ * True only when nothing on the branch can be lost: its tip is already in the default branch, its tip is exactly the
+ * head commit of a merged PR, or every commit on it is patch-equivalent to a commit already in the default branch
+ * (squash and rebase merges leave the tip outside the default branch's history, so `git branch -d` refuses even
+ * though the work landed).
  */
-export function isProvablyMerged(f: Pick<BranchFinding, 'prState' | 'prHeadOid' | 'tip'> & { containedInBase: boolean }): boolean {
-  if (f.containedInBase) return true;
+export function isProvablyMerged(
+  f: Pick<BranchFinding, 'prState' | 'prHeadOid' | 'tip'> & { containedInBase: boolean; patchEquivalent?: boolean },
+): boolean {
+  if (f.containedInBase || f.patchEquivalent) return true;
   return f.prState === 'merged' && !!f.prHeadOid && !!f.tip && f.prHeadOid === f.tip;
+}
+
+/** Patch ids ("<patch-id> <commit>" lines) of whatever diff text is piped in. */
+function patchIds(repoPath: string, diffArgs: string[]): string[] {
+  const diff = execFileSync('git', ['-C', repoPath, ...diffArgs], { encoding: 'utf8', env: cleanGitEnv(), stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 * 1024 * 1024 });
+  if (!diff.trim()) return [];
+  const ids = execFileSync('git', ['-C', repoPath, 'patch-id', '--stable'], { encoding: 'utf8', env: cleanGitEnv(), input: diff, stdio: ['pipe', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
+  return ids.split('\n').filter(Boolean);
+}
+
+/** Commits on `branch` whose patch is not found in `base` (`git cherry` "+" lines). Null when git cannot tell. */
+export function commitsNotInBase(repoPath: string, branch: string, base: string): number | null {
+  const cherry = tryRunGit(repoPath, ['cherry', base, branch]);
+  if (cherry === null) return null;
+  return cherry.split('\n').filter((l) => l.startsWith('+')).length;
+}
+
+/**
+ * True when every commit on `branch` is already in `base` by patch: each commit has a patch-equivalent commit there
+ * (rebase, cherry-pick), or the branch's combined change equals a single commit's patch in `base` (a squash merge).
+ * Any commit found nowhere else makes this false; any doubt makes it false.
+ */
+export function isPatchEquivalentToBase(repoPath: string, branch: string, base: string): boolean {
+  const missing = commitsNotInBase(repoPath, branch, base);
+  if (missing === null) return false;
+  if (missing === 0) return true;
+
+  const mergeBase = tryRunGit(repoPath, ['merge-base', base, branch]);
+  if (!mergeBase) return false;
+  try {
+    const combined = patchIds(repoPath, ['diff', mergeBase, branch])[0]?.split(' ')[0];
+    if (!combined) return false;
+    const baseIds = patchIds(repoPath, ['log', '-p', '--no-merges', '--max-count=1000', `${mergeBase}..${base}`]);
+    return baseIds.some((line) => line.split(' ')[0] === combined);
+  } catch {
+    return false;
+  }
 }
 
 export interface ReapOutcome {
@@ -319,39 +379,72 @@ export interface ReapOutcome {
   keptBecause: string | null;
 }
 
-/** The default branch to compare against: origin's HEAD when known, else origin/main. */
+/** The default branch to compare against: origin's HEAD when known, else origin/main, else a local main or master. */
 function baseRef(repoPath: string): string {
   const head = tryRunGit(repoPath, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']);
-  return head ?? 'origin/main';
+  if (head) return head;
+  for (const candidate of ['origin/main', 'origin/master', 'main', 'master']) {
+    if (tryRunGit(repoPath, ['rev-parse', '--verify', '--quiet', candidate]) !== null) return candidate;
+  }
+  return 'origin/main';
+}
+
+export interface ReapOptions {
+  /** Also delete the remote branch (never done otherwise). */
+  deleteRemote?: boolean;
+  /** Extra branch names that are never touched. */
+  protect?: string[];
+}
+
+function isProtected(branch: string, base: string, protect: string[] = []): boolean {
+  return PROTECTED_BRANCHES.includes(branch) || protect.includes(branch) || branch === base.replace(/^origin\//, '');
 }
 
 /** Removes one finding if, and only if, it is provably merged and nothing in it is dirty, open or protected. */
-export function reapFinding(finding: BranchFinding, { keepRemote = false }: { keepRemote?: boolean } = {}): ReapOutcome {
+export function reapFinding(finding: BranchFinding, { deleteRemote = false, protect = [] }: ReapOptions = {}): ReapOutcome {
   const out: ReapOutcome = { branch: finding.branch, repoPath: finding.repoPath, removed: [], keptBecause: null };
   const keep = (why: string): ReapOutcome => ({ ...out, keptBecause: why });
 
-  if (PROTECTED_BRANCHES.includes(finding.branch)) return keep('protected branch');
+  const base = baseRef(finding.repoPath);
+  if (isProtected(finding.branch, base, protect)) return keep('protected branch');
   if (finding.isCurrentlyCheckedOut) return keep('checked out: switch away first');
   if (finding.prState === 'open') return keep(`open PR #${finding.prNumber}`);
 
   tryRunGit(finding.repoPath, ['fetch', '--quiet', 'origin', '--prune']);
-  const containedInBase = tryRunGit(finding.repoPath, ['merge-base', '--is-ancestor', finding.branch, baseRef(finding.repoPath)]) !== null;
-  if (!isProvablyMerged({ ...finding, containedInBase })) return keep('not provably merged (commits the merged PR does not contain, or no merged PR)');
+  const containedInBase = tryRunGit(finding.repoPath, ['merge-base', '--is-ancestor', finding.branch, base]) !== null;
+  const patchEquivalent = containedInBase || isPatchEquivalentToBase(finding.repoPath, finding.branch, base);
+  if (!isProvablyMerged({ ...finding, containedInBase, patchEquivalent })) {
+    return keep('not provably merged (commits found nowhere else, or no merged PR)');
+  }
 
+  // Worktree and branch go together or not at all: a refused branch delete puts the worktree back.
   if (finding.worktreePath) {
     if (tryRunGit(finding.worktreePath, ['status', '--porcelain'])) return keep(`worktree has uncommitted changes: ${finding.worktreePath}`);
     if (tryRunGit(finding.repoPath, ['worktree', 'remove', finding.worktreePath]) === null) return keep(`worktree would not remove: ${finding.worktreePath}`);
-    out.removed.push(`worktree ${finding.worktreePath}`);
   }
 
-  // Force delete, and only here: the proof above (tip contained in origin's default branch, or tip equal to the merged PR's
-  // head) is stronger than the safe delete's check, which compares against the local checked-out branch. That branch is
-  // usually behind origin right after a merge, so the safe delete refuses a branch origin already contains.
-  if (tryRunGit(finding.repoPath, ['branch', '-D', finding.branch]) === null) return { ...out, keptBecause: 'the force delete was refused' };
+  // Remote safety is decided before the local branch goes: the remote copy must be the same commit, or already in base.
+  const remoteLine = deleteRemote ? tryRunGit(finding.repoPath, ['ls-remote', '--heads', 'origin', finding.branch]) : null;
+  const remoteSha = remoteLine ? remoteLine.split(/\s/)[0] : null;
+
+  // Force delete, and only here: the proof above is stronger than the safe delete's check, which compares against the
+  // local checked-out branch. That branch is usually behind origin right after a merge, so the safe delete refuses a
+  // branch origin already contains.
+  if (tryRunGit(finding.repoPath, ['branch', '-D', finding.branch]) === null) {
+    if (finding.worktreePath) {
+      const restored = tryRunGit(finding.repoPath, ['worktree', 'add', finding.worktreePath, finding.branch]) !== null;
+      return keep(`the force delete was refused${restored ? '; the worktree was put back' : `; the worktree could not be put back: ${finding.worktreePath}`}`);
+    }
+    return keep('the force delete was refused');
+  }
+  if (finding.worktreePath) out.removed.push(`worktree ${finding.worktreePath}`);
   out.removed.push('local branch');
 
-  if (!keepRemote && tryRunGit(finding.repoPath, ['ls-remote', '--exit-code', '--heads', 'origin', finding.branch]) !== null) {
-    if (tryRunGit(finding.repoPath, ['push', 'origin', '--delete', finding.branch]) !== null) out.removed.push('remote branch');
+  if (remoteSha) {
+    const sameAsLocal = remoteSha === finding.tip;
+    const inBase = tryRunGit(finding.repoPath, ['merge-base', '--is-ancestor', remoteSha, base]) !== null;
+    if (!sameAsLocal && !inBase) out.removed.push('remote branch: kept (it holds commits the local branch did not have)');
+    else if (tryRunGit(finding.repoPath, ['push', 'origin', '--delete', finding.branch]) !== null) out.removed.push('remote branch');
     else out.removed.push('remote branch: delete failed or not allowed');
   }
   tryRunGit(finding.repoPath, ['worktree', 'prune']);
@@ -368,6 +461,99 @@ export function formatReapReport(outcomes: ReapOutcome[]): string {
       return `KEPT   ${o.branch}: ${o.keptBecause}${done}`;
     })
     .join('\n');
+}
+
+// ---------------------------------------------------------------------------
+// Scan: the decision list over one or more repos (read-only)
+// ---------------------------------------------------------------------------
+
+export interface ScanRemovable { branch: string; proof: string; worktreePath: string | null; finding: BranchFinding }
+export interface ScanUnique { branch: string; commits: number; age: string }
+export interface ScanDirty { path: string; branch: string; changes: string[] }
+export interface ScanDetached { path: string; commit: string; purpose: string }
+export interface ScanResult {
+  repoPath: string;
+  removable: ScanRemovable[];
+  unique: ScanUnique[];
+  dirty: ScanDirty[];
+  detached: ScanDetached[];
+}
+
+const PURPOSE_HINTS = ['deploy', 'preview', 'release', 'build', 'staging', 'review'];
+
+function inferPurpose(repoPath: string, wt: WorktreeEntry): string {
+  const name = wt.path.split('/').pop() ?? '';
+  const hint = PURPOSE_HINTS.find((h) => name.toLowerCase().includes(h));
+  if (hint) return `looks like a ${hint} worktree (from its folder name)`;
+  const subject = tryRunGit(wt.path, ['log', '-1', '--format=%s']) ?? tryRunGit(repoPath, ['log', '-1', '--format=%s', wt.commit]);
+  return subject ? `purpose unknown; at "${subject}"` : 'purpose unknown';
+}
+
+/** Read-only: classifies every non-protected branch and every worktree of one repo. */
+export function scanRepo(repoPath: string, { protect = [] }: { protect?: string[] } = {}): ScanResult {
+  if (!existsSync(repoPath)) throw new Error(`Repo path does not exist: ${repoPath}`);
+  const topLevel = tryRunGit(repoPath, ['rev-parse', '--show-toplevel']);
+  if (!topLevel) throw new Error(`Not a git repository: ${repoPath}`);
+
+  const base = baseRef(topLevel);
+  const worktrees = parseWorktreePorcelain(runGit(topLevel, ['worktree', 'list', '--porcelain']));
+  const mainWorktree = worktrees[0];
+  const worktreeByBranch = new Map(worktrees.filter((w) => w.branch).map((w) => [w.branch, w]));
+  const result: ScanResult = { repoPath: topLevel, removable: [], unique: [], dirty: [], detached: [] };
+
+  const dirtyPaths = new Set<string>();
+  for (const wt of worktrees) {
+    const status = tryRunGit(wt.path, ['status', '--porcelain']);
+    if (status) {
+      dirtyPaths.add(wt.path);
+      result.dirty.push({ path: wt.path, branch: wt.branch || '(detached)', changes: status.split('\n') });
+    }
+    if (!wt.branch && wt.path !== mainWorktree?.path) result.detached.push({ path: wt.path, commit: wt.commit, purpose: inferPurpose(topLevel, wt) });
+  }
+
+  const names = (tryRunGit(topLevel, ['for-each-ref', '--format=%(refname:short)', 'refs/heads']) ?? '').split('\n').filter(Boolean);
+  for (const branch of names) {
+    if (isProtected(branch, base, protect)) continue;
+    const wt = worktreeByBranch.get(branch);
+    if (wt && wt.path === mainWorktree?.path) continue; // checked out in the main working copy: live work
+    const tip = tryRunGit(topLevel, ['rev-parse', branch]) ?? undefined;
+    const pr = classifyViaGh(topLevel, branch);
+    if (pr.prState === 'open') continue;
+    const finding: BranchFinding = {
+      repoPath: topLevel, branch, commit: (tip ?? '').slice(0, 7), tip, worktreePath: wt?.path ?? null, isCurrentlyCheckedOut: false, ...pr,
+    };
+    const contained = tryRunGit(topLevel, ['merge-base', '--is-ancestor', branch, base]) !== null;
+    const patchEq = contained || isPatchEquivalentToBase(topLevel, branch, base);
+    if (isProvablyMerged({ ...finding, containedInBase: contained, patchEquivalent: patchEq })) {
+      if (wt && dirtyPaths.has(wt.path)) continue; // listed as a dirty worktree instead
+      const proof = contained ? `tip is in ${base}` : patchEq ? `every commit is already in ${base} by patch` : `tip is the head of merged PR #${pr.prNumber}`;
+      result.removable.push({ branch, proof, worktreePath: finding.worktreePath, finding });
+    } else {
+      const commits = commitsNotInBase(topLevel, branch, base) ?? 0;
+      const age = tryRunGit(topLevel, ['log', '-1', '--format=%cr', branch]) ?? 'unknown age';
+      result.unique.push({ branch, commits, age });
+    }
+  }
+  return result;
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+export function formatScanReport(results: ScanResult[]): string {
+  const lines: string[] = [];
+  for (const r of results) {
+    lines.push(r.repoPath);
+    for (const b of r.removable) lines.push(`  REMOVE   ${b.branch}: ${b.proof}${b.worktreePath ? ` (with its worktree ${b.worktreePath})` : ''}`);
+    for (const b of r.unique) lines.push(`  UNIQUE   ${b.branch}: ${plural(b.commits, 'commit')} not found elsewhere, last commit ${b.age}`);
+    for (const d of r.dirty) {
+      const shown = d.changes.slice(0, 5).join('; ');
+      lines.push(`  DIRTY    ${d.path} (${d.branch}): ${shown}${d.changes.length > 5 ? `; and ${d.changes.length - 5} more` : ''}`);
+    }
+    for (const d of r.detached) lines.push(`  DETACHED ${d.path} at ${d.commit}: ${d.purpose}`);
+    if (!r.removable.length && !r.unique.length && !r.dirty.length && !r.detached.length) lines.push('  nothing to remove or decide');
+  }
+  if (results.some((r) => r.removable.length)) lines.push('', 'Re-run with --delete to remove the REMOVE lines (add --delete-remote to delete their remote branches too).');
+  return lines.join('\n');
 }
 
 // ---------------------------------------------------------------------------
@@ -433,8 +619,26 @@ function main(): void {
     args = parseArgs(process.argv.slice(2));
   } catch (error) {
     console.error((error as Error).message);
-    console.error('Usage: reap-ticket-branches.ts (--ticket <ref> | --branch <name>) --repo <path> [--repo <path> ...] [--delete [--keep-remote]]');
+    console.error('Usage: reap-ticket-branches.ts (--ticket <ref> | --branch <name> | --scan-merged) --repo <path> [--repo <path> ...] [--protect <branch>] [--delete [--delete-remote]]');
     process.exit(1);
+  }
+
+  if (args.scanMerged) {
+    const results: ScanResult[] = [];
+    for (const repoPath of args.repos) {
+      try {
+        results.push(scanRepo(repoPath, { protect: args.protect }));
+      } catch (error) {
+        console.error((error as Error).message);
+        process.exit(1);
+      }
+    }
+    console.log(formatScanReport(args.deleteMerged ? results.map((r) => ({ ...r, removable: [] })) : results));
+    if (args.deleteMerged) {
+      const outcomes = results.flatMap((r) => r.removable.map((b) => reapFinding(b.finding, { deleteRemote: args.deleteRemote, protect: args.protect })));
+      console.log(formatReapReport(outcomes));
+    }
+    return;
   }
 
   const matches = args.ticket
@@ -452,7 +656,7 @@ function main(): void {
   }
 
   if (args.deleteMerged) {
-    console.log(formatReapReport(allFindings.map((f) => reapFinding(f, { keepRemote: args.keepRemote }))));
+    console.log(formatReapReport(allFindings.map((f) => reapFinding(f, { deleteRemote: args.deleteRemote, protect: args.protect }))));
     return;
   }
   console.log(formatReport(allFindings));

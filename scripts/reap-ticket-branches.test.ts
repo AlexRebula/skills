@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +18,8 @@ import {
   reapFinding,
   formatReapReport,
   PROTECTED_BRANCHES,
+  scanRepo,
+  formatScanReport,
   type BranchFinding,
 } from './reap-ticket-branches';
 
@@ -28,12 +30,12 @@ import {
 describe('parseArgs', () => {
   it('parses --ticket and one or more --repo flags', () => {
     const args = parseArgs(['--ticket', '841', '--repo', '/a', '--repo', '/b']);
-    expect(args).toEqual({ ticket: '841', branch: null, repos: ['/a', '/b'], deleteMerged: false, keepRemote: false });
+    expect(args).toEqual({ ticket: '841', branch: null, repos: ['/a', '/b'], deleteMerged: false, deleteRemote: false, scanMerged: false, protect: [] });
   });
 
   it('parses --branch mode', () => {
     const args = parseArgs(['--branch', 'fix/841-foo', '--repo', '/a']);
-    expect(args).toEqual({ ticket: null, branch: 'fix/841-foo', repos: ['/a'], deleteMerged: false, keepRemote: false });
+    expect(args).toEqual({ ticket: null, branch: 'fix/841-foo', repos: ['/a'], deleteMerged: false, deleteRemote: false, scanMerged: false, protect: [] });
   });
 
   it('throws when neither --ticket nor --branch is given', () => {
@@ -309,9 +311,21 @@ describe('findBranchesInRepo (regression: does not leak ambient GIT_* env into i
 // ---------------------------------------------------------------------------
 
 describe('parseArgs --delete', () => {
-  it('turns on deleting and, separately, keeping the remote branch', () => {
-    expect(parseArgs(['--branch', 'a', '--repo', '/r', '--delete'])).toMatchObject({ deleteMerged: true, keepRemote: false });
-    expect(parseArgs(['--branch', 'a', '--repo', '/r', '--delete', '--keep-remote'])).toMatchObject({ deleteMerged: true, keepRemote: true });
+  it('turns on deleting and, separately and only when asked, deleting the remote branch', () => {
+    expect(parseArgs(['--branch', 'a', '--repo', '/r', '--delete'])).toMatchObject({ deleteMerged: true, deleteRemote: false });
+    expect(parseArgs(['--branch', 'a', '--repo', '/r', '--delete', '--delete-remote'])).toMatchObject({ deleteMerged: true, deleteRemote: true });
+  });
+});
+
+describe('parseArgs --scan-merged and --protect', () => {
+  it('needs no --ticket or --branch in scan mode, and takes several repos', () => {
+    expect(parseArgs(['--scan-merged', '--repo', '/a', '--repo', '/b'])).toMatchObject({ scanMerged: true, repos: ['/a', '/b'] });
+  });
+  it('collects repeated and comma-separated --protect values', () => {
+    expect(parseArgs(['--scan-merged', '--repo', '/a', '--protect', 'nightly', '--protect', 'x, y']).protect).toEqual(['nightly', 'x', 'y']);
+  });
+  it('still needs a repo in scan mode', () => {
+    expect(() => parseArgs(['--scan-merged'])).toThrow(/--repo/);
   });
 });
 
@@ -353,7 +367,7 @@ describe('reapFinding (integration, real git, no remote)', () => {
     git(['branch', 'feature/done']);
     const wt = join(dir, '..', `${dir.split('/').pop()}-wt`);
     git(['worktree', 'add', '-q', wt, 'feature/done']);
-    const out = reapFinding(finding('feature/done', { worktreePath: wt }), { keepRemote: true });
+    const out = reapFinding(finding('feature/done', { worktreePath: wt }), { deleteRemote: false });
     expect(out.keptBecause).toBeNull();
     expect(git(['branch', '--list', 'feature/done'])).toBe('');
     rmSync(wt, { recursive: true, force: true });
@@ -364,7 +378,7 @@ describe('reapFinding (integration, real git, no remote)', () => {
     git(['commit', '-q', '--allow-empty', '-m', 'landed on origin']);
     git(['update-ref', 'refs/remotes/origin/main', 'feature/behind']);
     git(['checkout', '-q', 'main']);
-    const out = reapFinding(finding('feature/behind'), { keepRemote: true });
+    const out = reapFinding(finding('feature/behind'), { deleteRemote: false });
     expect(out.keptBecause).toBeNull();
     expect(git(['branch', '--list', 'feature/behind'])).toBe('');
   });
@@ -389,7 +403,7 @@ describe('reapFinding (integration, real git, no remote)', () => {
     git(['commit', '-q', '--allow-empty', '-m', 'squashed away']);
     git(['checkout', '-q', 'main']);
     const f = finding('feature/squashed');
-    const out = reapFinding({ ...f, prState: 'merged', prHeadOid: f.tip }, { keepRemote: true });
+    const out = reapFinding({ ...f, prState: 'merged', prHeadOid: f.tip }, { deleteRemote: false });
     expect(out.keptBecause).toBeNull();
     expect(out.removed).toContain('local branch');
   });
@@ -412,5 +426,192 @@ describe('reapFinding (integration, real git, no remote)', () => {
     expect(reapFinding(finding('main')).keptBecause).toMatch(/protected/);
     git(['branch', 'feature/here']);
     expect(reapFinding(finding('feature/here', { isCurrentlyCheckedOut: true })).keptBecause).toMatch(/checked out/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Patch-equivalence proof, protection, atomic removal, remote deletion, scan
+// ---------------------------------------------------------------------------
+
+describe('patch-equivalence proof and scan (integration, real git)', () => {
+  let dir: string;
+  const cleanup: string[] = [];
+  const git = (args: string[], cwd = dir) => execFileSync('git', args, { cwd, encoding: 'utf8', env: cleanGitEnv() }).trim();
+  const write = (file: string, text: string, cwd = dir) => writeFileSync(join(cwd, file), text);
+  const commitFile = (file: string, text: string, msg: string) => { write(file, text); git(['add', file]); git(['commit', '-q', '-m', msg]); };
+  const finding = (branch: string, extra: Partial<BranchFinding> = {}): BranchFinding => ({
+    repoPath: dir, branch, commit: '', tip: git(['rev-parse', branch]), worktreePath: null, isCurrentlyCheckedOut: false,
+    prState: 'unavailable', prNumber: null, prUrl: null, prHeadOid: null, ...extra,
+  });
+  const syncOrigin = () => git(['update-ref', 'refs/remotes/origin/main', 'main']);
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'reap-patch-'));
+    git(['init', '-q', '-b', 'main']);
+    git(['config', 'user.email', 't@t.t']); git(['config', 'user.name', 't']);
+    commitFile('base.txt', 'base\n', 'init');
+    syncOrigin();
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+    for (const p of cleanup.splice(0)) rmSync(p, { recursive: true, force: true });
+  });
+
+  /** A single-commit branch whose change lands on main as a different commit (squash or cherry-pick). */
+  const landSquashed = (branch: string, files: Record<string, string>) => {
+    git(['checkout', '-q', '-b', branch]);
+    for (const [f, t] of Object.entries(files)) commitFile(f, t, `add ${f}`);
+    git(['checkout', '-q', 'main']);
+    git(['merge', '--squash', branch]);
+    git(['commit', '-q', '-m', `squash ${branch}`]);
+    syncOrigin();
+  };
+
+  it('removes a squash-merged multi-commit branch whose combined change is already in the default branch', () => {
+    landSquashed('feature/squash', { 'a.txt': 'a\n', 'b.txt': 'b\n' });
+    const out = reapFinding(finding('feature/squash'));
+    expect(out.keptBecause).toBeNull();
+    expect(git(['branch', '--list', 'feature/squash'])).toBe('');
+  });
+
+  it('removes a rebased branch whose every commit is patch-equivalent to one in the default branch', () => {
+    git(['checkout', '-q', '-b', 'feature/rebased']);
+    commitFile('a.txt', 'a\n', 'add a');
+    git(['checkout', '-q', 'main']);
+    commitFile('other.txt', 'o\n', 'unrelated main work');
+    git(['cherry-pick', 'feature/rebased']);
+    syncOrigin();
+    expect(reapFinding(finding('feature/rebased')).keptBecause).toBeNull();
+  });
+
+  it('keeps a rewritten-history branch that has one extra local commit', () => {
+    git(['checkout', '-q', '-b', 'feature/extra']);
+    commitFile('a.txt', 'a\n', 'add a');
+    git(['checkout', '-q', 'main']);
+    git(['cherry-pick', 'feature/extra']);
+    syncOrigin();
+    git(['checkout', '-q', 'feature/extra']);
+    commitFile('local.txt', 'l\n', 'only here');
+    git(['checkout', '-q', 'main']);
+    const out = reapFinding(finding('feature/extra'));
+    expect(out.keptBecause).toMatch(/not provably merged/);
+    expect(git(['branch', '--list', 'feature/extra'])).not.toBe('');
+  });
+
+  it('never removes a protected branch passed through the protect list, nor the default branch itself', () => {
+    git(['branch', 'automation']);
+    expect(reapFinding(finding('automation'), { protect: ['automation'] }).keptBecause).toMatch(/protected/);
+    git(['branch', '-q', 'trunk-like']);
+    git(['symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main']);
+    expect(reapFinding(finding('main')).keptBecause).toMatch(/protected/);
+  });
+
+  it('removes a worktree and its branch together, or neither: a refused branch delete restores the worktree', () => {
+    git(['branch', 'feature/both']);
+    const wt = join(dir, '..', `${dir.split('/').pop()}-both`);
+    cleanup.push(wt);
+    git(['worktree', 'add', '-q', wt, 'feature/both']);
+    // A reference-transaction hook refuses the deletion of this one ref, so the force delete fails after the worktree is gone.
+    const hooks = mkdtempSync(join(tmpdir(), 'reap-hooks-'));
+    cleanup.push(hooks);
+    const hook = join(hooks, 'reference-transaction');
+    writeFileSync(hook, '#!/bin/sh\n[ "$1" = prepared ] && grep -q "^[0-9a-f]* 0000000000000000000000000000000000000000 refs/heads/feature/both$" && exit 1\nexit 0\n');
+    chmodSync(hook, 0o755);
+    git(['config', 'core.hooksPath', hooks]);
+    const out = reapFinding(finding('feature/both', { worktreePath: wt }));
+    expect(out.keptBecause).toMatch(/refused/);
+    expect(out.removed).toEqual([]);
+    expect(git(['worktree', 'list'])).toContain('feature/both');
+    expect(git(['branch', '--list', 'feature/both'])).not.toBe('');
+  });
+
+  describe('remote branches', () => {
+    let remote: string;
+    beforeEach(() => {
+      remote = mkdtempSync(join(tmpdir(), 'reap-remote-'));
+      git(['init', '-q', '--bare', '--template=', '-b', 'main'], remote);
+      git(['config', 'core.hooksPath', '/dev/null']); // fixture pushes to its own bare remote, whatever hooks the machine installs globally
+      git(['remote', 'add', 'origin', remote]);
+      git(['push', '-q', 'origin', 'main']);
+      git(['fetch', '-q', 'origin']);
+      git(['branch', 'feature/pushed']);
+      git(['push', '-q', 'origin', 'feature/pushed']);
+    });
+    afterEach(() => rmSync(remote, { recursive: true, force: true }));
+    const remoteHas = (b: string) => git(['ls-remote', '--heads', 'origin', b]) !== '';
+
+    it('leaves the remote branch alone unless asked', () => {
+      const out = reapFinding(finding('feature/pushed'));
+      expect(out.keptBecause).toBeNull();
+      expect(out.removed).not.toContain('remote branch');
+      expect(remoteHas('feature/pushed')).toBe(true);
+    });
+
+    it('deletes the remote branch of a provably merged branch when asked', () => {
+      const out = reapFinding(finding('feature/pushed'), { deleteRemote: true });
+      expect(out.removed).toContain('remote branch');
+      expect(remoteHas('feature/pushed')).toBe(false);
+    });
+
+    it('keeps a remote branch that holds a commit the local branch lacks', () => {
+      git(['checkout', '-q', 'feature/pushed']);
+      commitFile('r.txt', 'r\n', 'remote only');
+      git(['push', '-q', 'origin', 'feature/pushed']);
+      git(['reset', '-q', '--hard', 'main']);
+      git(['checkout', '-q', 'main']);
+      const out = reapFinding(finding('feature/pushed'), { deleteRemote: true });
+      expect(out.removed).not.toContain('remote branch');
+      expect(out.removed.join()).toMatch(/kept/);
+      expect(remoteHas('feature/pushed')).toBe(true);
+    });
+  });
+
+  describe('scanRepo', () => {
+    it('lists provably merged branches, unique-work branches, dirty worktrees and detached worktrees, and nothing else', () => {
+      landSquashed('feature/merged', { 'a.txt': 'a\n' });
+      git(['checkout', '-q', '-b', 'feature/unique', 'main']);
+      commitFile('u1.txt', '1\n', 'u1');
+      commitFile('u2.txt', '2\n', 'u2');
+      git(['checkout', '-q', 'main']);
+      git(['branch', 'feature/same-as-main']);
+      const dirty = join(dir, '..', `${dir.split('/').pop()}-dirty`);
+      const detached = join(dir, '..', `${dir.split('/').pop()}-preview`);
+      cleanup.push(dirty, detached);
+      git(['worktree', 'add', '-q', '-b', 'feature/dirty-wt', dirty, 'main']);
+      write('scratch.txt', 'x', dirty);
+      git(['worktree', 'add', '-q', '--detach', detached, 'main']);
+
+      const result = scanRepo(dir);
+      expect(result.removable.map((b) => b.branch).sort()).toEqual(['feature/dirty-wt', 'feature/merged', 'feature/same-as-main'].filter((b) => b !== 'feature/dirty-wt'));
+      expect(result.unique).toHaveLength(1);
+      expect(result.unique[0]).toMatchObject({ branch: 'feature/unique', commits: 2 });
+      expect(result.dirty).toHaveLength(1);
+      expect(result.dirty[0].changes.join('\n')).toContain('scratch.txt');
+      expect(result.detached).toHaveLength(1);
+      expect(result.detached[0].path).toContain('-preview');
+      expect(result.detached[0].purpose).toMatch(/preview/);
+    });
+
+    it('is read-only and does not list protected branches', () => {
+      git(['branch', 'automation']);
+      const before = git(['branch', '--list']);
+      const result = scanRepo(dir, { protect: ['automation'] });
+      expect(result.removable).toEqual([]);
+      expect(git(['branch', '--list'])).toBe(before);
+    });
+
+    it('formats a short per-repo decision list', () => {
+      git(['branch', 'feature/same-as-main']);
+      git(['checkout', '-q', '-b', 'feature/unique', 'main']);
+      commitFile('u1.txt', '1\n', 'u1');
+      git(['checkout', '-q', 'main']);
+      const report = formatScanReport([scanRepo(dir)]);
+      expect(report).toContain('REMOVE   feature/same-as-main');
+      expect(report).toMatch(/UNIQUE   feature\/unique: 1 commit not found elsewhere, last commit .* ago/);
+    });
+
+    it('says plainly when a repo has nothing to decide', () => {
+      expect(formatScanReport([scanRepo(dir)])).toMatch(/nothing to remove or decide/);
+    });
   });
 });
