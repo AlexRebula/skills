@@ -8,9 +8,9 @@ argument-hint: 'Optional: focus hint for the next session (e.g. "continue stat-c
 
 ## Arguments
 
-`/session-wrap`: default. Writes the wrap file and index update as always (this skill never asked for confirmation on those), then hands off to `/wip-sweep auto` (see Step 7b) scoped to exactly the repos this session touched — no confirmation for the commit, push, or PR-open of any repo/group `/wip-sweep` itself judges eligible (private + docs-only; see its own SKILL.md). Anything `/wip-sweep` doesn't consider eligible — a public repo, or a group with non-doc files — still stops and asks, exactly as before this argument existed.
+`/session-wrap`: default. Writes the wrap file and index update as always (this skill never asked for confirmation on those), then hands off to `/wip-sweep auto ready` (see Step 7b) scoped to exactly the repos this session touched — no confirmation for the commit, push, or PR-open of any repo/group `/wip-sweep` itself judges eligible (private + docs-only; see its own SKILL.md). The PR is opened as a regular, ready-for-review PR (not a draft), so it can be merged as soon as the owner chooses; the skill still never merges it. Anything `/wip-sweep` doesn't consider eligible — a public repo, or a group with non-doc files — still stops and asks, exactly as before this argument existed.
 
-`/session-wrap --pause`: reverts the hand-off to today's fully interactive behavior — calls plain `/wip-sweep` (no `auto`), which asks its full A/B/C scope question and confirms every commit, push, and PR-open, for every repo, regardless of visibility or content.
+`/session-wrap --pause`: reverts the hand-off to today's fully interactive behavior — calls `/wip-sweep ready` (no `auto`), which asks its full A/B/C scope question and confirms every commit, push, and PR-open, for every repo, regardless of visibility or content; its PR is also opened ready for review.
 
 > **Prerequisites:** This skill requires two template variables defined in your environment (e.g. `settings.json` `env` block, `.env` file, or shell profile):
 >
@@ -491,13 +491,13 @@ After saving the wrap files and updating the index, the sessions repo has new or
 
 **Compute the session's touched-repo list** from this run's own evidence — the FILES EDITED and GITHUB WRITES categories already built in Step 2a. This exact list is what scopes the hand-off below and what "outside the session" means for `/wip-sweep`'s own out-of-scope check.
 
-**If `--pause` was passed to this invocation:** call `/wip-sweep` exactly as before this argument existed — no argument, fully interactive — and answer its scope-selection prompt with:
+**If `--pause` was passed to this invocation:** call `/wip-sweep ready` — fully interactive, no `auto` — and answer its scope-selection prompt with:
 
 > "Sweep only the repos dirtied during this session: [list repos and what changed in each]"
 
-**If `--pause` was NOT passed (default):** call `/wip-sweep auto` with the computed list:
+**If `--pause` was NOT passed (default):** call `/wip-sweep auto ready` with the computed list:
 
-> "/wip-sweep auto — repos in scope: [list]. Sweep only these; any other dirty repo found is out of scope and must be surfaced, never swept."
+> "/wip-sweep auto ready — repos in scope: [list]. Sweep only these; any other dirty repo found is out of scope and must be surfaced, never swept."
 
 `/wip-sweep`'s own `auto` mode (see its SKILL.md) decides, per repo/group, whether it's eligible to proceed unattended (private + docs-only) or must fall back to its normal interactive prompts — this skill does not make that per-group judgment itself, only supplies the scope. Either way, every action `/wip-sweep` takes is still printed as it happens — automatic is never silent.
 
