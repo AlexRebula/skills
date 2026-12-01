@@ -1,6 +1,6 @@
 ---
 name: wip-sweep
-description: "Sweep dirty repos for uncommitted work and create OSS §2.1-compliant snapshot branches. Groups dirty files by logical concern, proposes branch names and commit messages, then runs a tiered action model: T2 (local commit), T3 (push to remote), T4 (draft PR), with a confirmation gate at each tier (interactive mode), or unattended for private, docs-only groups (auto mode). Use after /repo-status has produced a dirty state table."
+description: "Sweep dirty repos for uncommitted work and create OSS §2.1-compliant snapshot branches. Groups dirty files by logical concern, proposes branch names and commit messages, then runs a tiered action model: T2 (local commit), T3 (push to remote), T4 (PR, draft by default), with a confirmation gate at each tier (interactive mode), or unattended for private, docs-only groups (auto mode). Use after /repo-status has produced a dirty state table."
 ---
 
 # WIP Sweep
@@ -12,6 +12,8 @@ description: "Sweep dirty repos for uncommitted work and create OSS §2.1-compli
 `/wip-sweep auto`: non-interactive. For each dirty repo/group, decides automatically whether it qualifies for unattended commit → push → PR-open (see "Auto-eligibility" below); anything that doesn't qualify falls back to the normal interactive tiers for that repo/group only, unchanged. Auto mode is silent on confirmation, never on visibility — every dirty-state table, plan, and action is still printed as it happens.
 
 `/wip-sweep auto <repo-list>`: same as `auto`, but scoped to exactly the repos named in `<repo-list>` (e.g. passed by `/session-wrap`'s hand-off). Any *other* dirty repo found outside this list is never swept and never silently skipped — it's surfaced immediately as an out-of-scope finding (see T1), since it means something unexpected is dirty beyond the caller's own known scope.
+
+`/wip-sweep ready` (combinable with the forms above, e.g. `/wip-sweep auto ready <repo-list>`): T4 opens each PR as a regular, ready-for-review PR instead of a draft. Opt-in only, for callers whose PR is meant to be merged as-is (for example `/session-wrap`'s own docs-only wrap PRs). Without `ready`, every PR is a draft, exactly as before this argument existed. `ready` changes nothing else: grouping, auto-eligibility, and the confirmation gates are unaffected.
 
 ---
 
@@ -147,7 +149,7 @@ After T3, ask:
 
 > "Open pull requests for the pushed branches? Default: NO. [y/n/select]"
 
-**In `auto` mode, for an auto-eligible group:** skip this question — proceed straight to delegating to the PR skill below, and pass `auto-approve` in addition to `skip-hygiene`/`draft` (see routing table), so `/create-pr`'s own green-light gate doesn't stop and ask a second time for the same decision. A group that isn't auto-eligible still asks as above, and if opened, only ever gets `skip-hygiene`/`draft` — never `auto-approve` for a non-eligible or public group.
+**In `auto` mode, for an auto-eligible group:** skip this question — proceed straight to delegating to the PR skill below, and pass `auto-approve` in addition to `skip-hygiene`/`draft` (or `skip-hygiene` alone when `ready` was passed; see routing table), so `/create-pr`'s own green-light gate doesn't stop and ask a second time for the same decision. A group that isn't auto-eligible still asks as above, and if opened, only ever gets `skip-hygiene`/`draft` — never `auto-approve` for a non-eligible or public group.
 
 If yes (interactive) or auto-eligible (auto), for each pushed branch, **delegate to the correct PR skill**. Do not construct a `--body` string inline. Delegating ensures the repo's PR template is read and filled correctly, and that all quality checks and companion-doc conventions are applied.
 
@@ -158,12 +160,14 @@ If yes (interactive) or auto-eligible (auto), for each pushed branch, **delegate
 | Custom org variant | Your org-specific PR creation skill (if one exists)                 |
 | Default (interactive, or auto but not eligible) | `/create-pr <branch> skip-hygiene draft`             |
 | Default (auto, eligible group)                  | `/create-pr <branch> skip-hygiene draft auto-approve` |
+| Default, `ready` passed (interactive, or auto but not eligible) | `/create-pr <branch> skip-hygiene`                    |
+| Default, `ready` passed (auto, eligible group)                  | `/create-pr <branch> skip-hygiene auto-approve`       |
 
-The `skip-hygiene` flag is always passed: T2/T3 already created and pushed the branch cleanly; there is nothing to re-check. The `draft` flag is likewise always passed, in every routing row without exception — see below.
+The `skip-hygiene` flag is always passed: T2/T3 already created and pushed the branch cleanly; there is nothing to re-check. The `draft` flag is likewise passed in every routing row, unless `ready` was passed to `/wip-sweep` — see below.
 
 **Do not** call `gh pr create --body` or `gh pr create --body-file` directly in this step. Those bypass the repo's pull request template and produce non-conforming PR descriptions. The `create-pr` skill (or your org's custom variant) reads the template from `.github/pull_request_template.md`, fills every section, and opens the PR correctly.
 
-PRs are created as **drafts, unconditionally** — this holds regardless of interactive/auto mode or auto-eligibility, none of which affect it. Pass `draft` to `/create-pr` (its own `Arguments` section adds `--draft` to `gh pr create` when this is passed) rather than hoping the delegated skill defaults to draft on its own. If the delegated skill doesn't support a `draft` argument at all, verify the result afterward (`gh pr view <N> --json isDraft`) and convert it if needed (`gh pr ready <N> --undo`) — a WIP-sweep PR must never end up ready-for-review, whichever path gets it there.
+PRs are created as **drafts by default** — this holds regardless of interactive/auto mode or auto-eligibility, none of which affect it. Only an explicit `ready` argument to `/wip-sweep` (see Arguments) changes it: then `draft` is not passed, and the PR opens ready for review. Without `ready`, pass `draft` to `/create-pr` (its own `Arguments` section adds `--draft` to `gh pr create` when this is passed) rather than hoping the delegated skill defaults to draft on its own. If the delegated skill doesn't support a `draft` argument at all, verify the result afterward (`gh pr view <N> --json isDraft`) and convert it if needed (`gh pr ready <N> --undo`) — without `ready`, a WIP-sweep PR must never end up ready-for-review, whichever path gets it there. With `ready`, confirm afterward that it is not a draft (`gh pr view <N> --json isDraft`) and convert it if needed (`gh pr ready <N>`).
 
 ---
 
@@ -171,7 +175,7 @@ PRs are created as **drafts, unconditionally** — this holds regardless of inte
 
 **NEVER call `gh pr create` directly in T4. Not even once. Not even for "simple" PRs.**
 
-The only permitted action is invoking `/create-pr <branch> skip-hygiene draft` (interactive, or auto but not eligible) or `/create-pr <branch> skip-hygiene draft auto-approve` (auto, eligible group) as a skill — never any other combination, and never `gh pr create` inline. Delegating reads `.github/pull_request_template.md`, fills every section, and creates the PR correctly. Calling `gh pr create` inline bypasses the template and produces non-conforming PR descriptions.
+The only permitted action is invoking `/create-pr <branch> skip-hygiene draft` (interactive, or auto but not eligible), `/create-pr <branch> skip-hygiene draft auto-approve` (auto, eligible group), or the same two without `draft` when `ready` was passed, as a skill — never any other combination, and never `gh pr create` inline. Delegating reads `.github/pull_request_template.md`, fills every section, and creates the PR correctly. Calling `gh pr create` inline bypasses the template and produces non-conforming PR descriptions.
 
 If `/create-pr` is unavailable or broken, stop and tell the user rather than falling back to an inline `gh pr create` call.
 
@@ -186,3 +190,4 @@ If `/create-pr` is unavailable or broken, stop and tell the user rather than fal
 | 2026-06-13 | Added ⛔ non-negotiable block prohibiting inline `gh pr create` in T4 | Prose-level prohibition was ignored; caused non-conforming PR descriptions |
 | 2026-09-07 | Added `auto` argument and per-group Auto-eligibility check (private repo + docs-only files); T2/T3/T4 skip their confirmation prompt for eligible groups, T4 also passes `auto-approve` through to `/create-pr` for eligible groups | Repeated interactive round-trips for `/session-wrap`'s own low-stakes docs commits had no real decision to make each time; scoped narrowly (private + docs-only, per group, never whole-repo) so public repos and mixed-content groups are unaffected |
 | 2026-09-07 | T4 now also passes a `draft` flag to `/create-pr` in every routing row (not just `auto-approve` for eligible groups); fixed the `gh repo view` syntax example in Auto-eligibility (repo is positional, not a `-R` flag) | The "must pass `--draft`" instruction had no actual mechanism behind it — `/create-pr` had no `draft` argument to receive, so a WIP-sweep PR could open ready-for-review with nothing catching it; caught live on this skill's own first `auto`-mode run |
+| 2026-12-01 | Added an opt-in `ready` argument: T4 opens regular, ready-for-review PRs (no `draft` flag) instead of drafts; default stays draft | A session wrap's own docs-only PR is meant to be merged as-is, and a draft only added a conversion step before the owner could merge |
