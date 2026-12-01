@@ -70,6 +70,11 @@ For each unchecked issue box, use judgment to decide whether the PR's checklist 
 equivalent item as done (wording won't match verbatim — match on meaning, not string equality).
 Flag any issue checkbox that looks satisfied per the PR but is still unchecked.
 
+Also read the issue's **state**. For every unticked box, note whether it names a check only a person
+can make (a browser check, a deploy check, an owner's sign-off): such a box can never be confirmed by
+the PR. If the issue is **closed while any box is unticked**, report it as **closed early**, because that
+is the state a closing keyword leaves behind.
+
 If the issue has no checklist at all, or the PR has no checklist section, report that plainly
 rather than forcing a comparison that doesn't apply.
 
@@ -80,5 +85,6 @@ rather than forcing a comparison that doesn't apply.
 - Link status: linked (mechanism) / not linked
 - Criteria status: N of M issue checkboxes appear done-but-unchecked (list them), or "no mismatch
   found", or "not applicable"
+- Issue state and, for each unticked box, whether it needs a person (and if the issue is closed early, say so)
 - Never take action on these findings — that's `link-pr-to-issue`'s job for the link, and a human
   or calling skill's judgment call for the checkboxes.
