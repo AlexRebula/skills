@@ -1,6 +1,6 @@
 ---
 name: pr-merged
-description: Post-merge cleanup for one or more PRs you've already merged on GitHub. For EACH PR, the same way: verifies it shows MERGED, links it to every related issue (branch ticket number, closing keywords and issue references in the title, body and commits) with a comment, closes the issues the PR finished, then removes the local branch, its worktree and the remote branch (only when provably merged and clean), prunes remote-tracking refs, and fast-forwards the base branch. Accepts several PR numbers or URLs, or "all PRs in this session". Use when told something like "pr <N> merged, clean up", "PRs 70, 71, 72 merged", or via "/pr-merged <N> [<N> ...]". Same routine as create-pr's own post-merge cleanup, extracted so it can run standalone in a fresh session.
+description: Post-merge cleanup for one or more PRs you've already merged on GitHub. For EACH PR, in the same way, verifies it shows MERGED, links it to every related issue (branch ticket number, closing keywords and issue references in the title, body and commits) with a comment, closes the issues the PR finished, then removes the local branch, its worktree and the remote branch (only when provably merged and clean), prunes remote-tracking refs, and fast-forwards the base branch. Accepts several PR numbers or URLs, or "all PRs in this session". Use when told something like "pr <N> merged, clean up", "PRs 70, 71, 72 merged", or via "/pr-merged <N> [<N> ...]". Same routine as create-pr's own post-merge cleanup, extracted so it can run standalone in a fresh session.
 argument-hint: '<PR-number|URL> [<PR-number|URL> ...] [<owner>/<repo>]'
 ---
 
@@ -51,9 +51,11 @@ A PR is linked to **every** issue it relates to, not just one. Build the set per
 
 For **each** issue in the set:
 
-- Run `/check-pr-link <N> <owner>/<repo>`; if it reports **not linked**, run `/link-pr-to-issue` for that issue (native `Closes` keyword same-repo; an issue-side comment `Implemented by <owner>/<repo>#<N>` cross-repo). A merged PR must leave a link on every one of its issues.
+- Run `/check-pr-link <N> <owner>/<repo>` for every issue, even one that is already closed. A skipped call is a failure of this step, not a shortcut: the closed state of an issue says nothing about whether its boxes were met. If it reports **not linked**, run `/link-pr-to-issue` for that issue (native `Closes` keyword same-repo; an issue-side comment `Implemented by <owner>/<repo>#<N>` cross-repo). A merged PR must leave a link on every one of its issues.
 - Then decide open or closed on the issue's own state of work: **close** it (with a one or two sentence summary comment and the fully-qualified PR link) when nothing remains, meaning every acceptance box is done or the PR says it finishes the ticket; **leave it open** with a comment saying what shipped and what is left when the PR delivered only a part. Never close an issue whose boxes are still open just because a linked PR merged; never leave one open that the PR finished.
-- If the issue is already closed with a substantive comment that names the PR, nothing to add.
+- Tick an acceptance box only with evidence: a test or command you ran, or a line in the PR that shows it. A merged PR is not evidence. A box that names a check only a person can make (a browser check, a deploy check, an owner's sign-off) stays unticked, and the issue stays open for that person.
+- If the issue was **already closed while boxes are still unticked** (typically auto-closed by a closing keyword in the PR), reopen it with a comment that names the unticked boxes and who owns each. Do not post a "shipped" comment on it: that makes unfinished work look finished.
+- If the issue is already closed with a substantive comment that names the PR, and every box is ticked or the PR says it finishes the ticket, nothing to add.
 
 If the set is empty (a chore bump or docs-only PR with no references anywhere), say "no related issue" and move on; that is the only case in which an unlinked merged PR is acceptable.
 

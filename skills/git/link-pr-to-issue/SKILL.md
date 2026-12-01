@@ -1,6 +1,6 @@
 ---
 name: link-pr-to-issue
-description: Link a pull request to the issue it implements. Resolves which issue from the branch's ticket number, then links natively (a real `Closes #N` keyword) when the issue is same-repo, or via a comment posted on the issue itself (in the issue's own repo) when cross-repo — the only mechanism that can never leak a private repo's name into a public PR. Call this from create-pr right after opening a PR, from pr-merged when check-pr-link reports no link exists, or run directly to retroactively link an already-open or merged PR.
+description: Link a pull request to the issue it implements. Resolves which issue from the branch's ticket number, then links a same-repo issue with a non-closing `Refs #N` reference (never a closing keyword: closing is decided in pr-merged, after the issue's acceptance boxes are checked), and or via a comment posted on the issue itself (in the issue's own repo) when cross-repo (the only mechanism that can never leak a private repo's name into a public PR). Call this from create-pr right after opening a PR, from pr-merged when check-pr-link reports no link exists, or run directly to retroactively link an already-open or merged PR.
 argument-hint: '<PR-number> [<owner>/<repo>]'
 ---
 
@@ -74,15 +74,23 @@ The result of this step is a list of (`<issue-repo>`, `<issue-number>`) pairs, e
 
 ### Same-repo
 
-Check whether the PR body already contains a valid closing keyword for this issue
-(`Closes|Fixes|Resolves #<issue-number>`, any case). If not, append one:
+Link with a **non-closing** reference, never a closing keyword. Check whether the PR body already
+names the issue with `Refs #<issue-number>` (any case); if not, append one:
 
 ```sh
-gh pr edit <N> --repo <owner>/<repo> --body "$(printf '%s\n\nCloses #%s' "$CURRENT_BODY" "<issue-number>")"
+gh pr edit <N> --repo <owner>/<repo> --body "$(printf '%s\n\nRefs #%s' "$CURRENT_BODY" "<issue-number>")"
 ```
 
-This is a real, native GitHub link: merging the PR auto-closes the issue and populates the
-Development panel. Nothing further is needed on this branch.
+If the PR body already has a closing keyword (`Closes|Fixes|Resolves #<issue-number>`), read the
+issue's checklist first. When any acceptance box is unticked, or one names a check only a person can
+make (a browser check, a deploy check, an owner's sign-off), rewrite that keyword to `Refs` before the
+PR merges. Otherwise leave it, because the PR finishes the issue.
+
+**Why never `Closes` by default:** a closing keyword closes the issue the moment the PR merges,
+before anyone has compared the issue's acceptance criteria with what shipped. `Refs` still puts the
+PR on the issue's timeline. Closing the issue, with a summary comment, is `pr-merged`'s job, and it
+does that only after `check-pr-link` shows every box is done. The trade-off: a `Refs` reference does
+not fill GitHub's Development panel on the issue; the timeline entry is the link.
 
 ### Cross-repo
 
@@ -110,5 +118,5 @@ sufficient link. Do not retry or work around the block.
 ## Step 4: Report back
 
 - Issue resolved: `<issue-repo>#<issue-number>`, or "no ticket number found — nothing to link"
-- Relationship: same-repo (native `Closes` keyword added) or cross-repo (issue-side comment
+- Relationship: same-repo (`Refs` reference added, or an unsafe closing keyword rewritten to `Refs`) or cross-repo (issue-side comment
   posted, plus whether the bonus PR-body mention succeeded or was blocked)

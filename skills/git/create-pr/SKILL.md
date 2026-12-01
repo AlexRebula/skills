@@ -252,10 +252,14 @@ Save the PR number from the command output.
 ### Step 6b: Link the PR to its issue (automatic)
 
 Call `/link-pr-to-issue <PR-number> <owner>/<repo>` now, unconditionally — don't wait for merge.
-It resolves the issue from the branch name and either writes a native `Closes #N` keyword
+It resolves the issue from the branch name and either adds a non-closing `Refs #N` reference
 (same-repo) or posts a linking comment on the issue itself (cross-repo); see its own SKILL.md for
 the full resolution and linking logic, not duplicated here. If it reports no ticket number found,
 that's expected for ticket-less PRs (chores, docs fixes) — nothing further to do.
+
+Never write `Closes`, `Fixes` or `Resolves` in a PR body yourself, here or in Step 5. They close the issue
+when the PR merges, before its acceptance boxes are checked. Use `Refs #N`; `pr-merged` closes the
+issue afterwards, only when `check-pr-link` shows nothing is left.
 
 ### Step 7: Trigger a review (optional)
 
