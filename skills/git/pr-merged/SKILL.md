@@ -59,13 +59,13 @@ If the set is empty (a chore bump or docs-only PR with no references anywhere), 
 
 ---
 
-## Step 4: Delete the branch, worktree and remote branch
+## Step 4: Delete the branch and worktree
 
 ```sh
 npx tsx "{{SKILLS_ROOT}}/scripts/reap-ticket-branches.ts" --branch <headRefName> --repo <path-to-this-repo> --delete
 ```
 
-`--delete` removes, in order, the clean worktree (never forced), the local branch and the remote branch, but only when it can prove the work is merged: the branch tip is already in the default branch, or the tip is exactly the head of this merged PR (a squash or rebase merge, where `git branch -d` would refuse though nothing is lost). It keeps, and says why, a branch with an open PR, a protected branch (`main`, `master`, and anything in `REAP_PROTECTED_BRANCHES`), a dirty worktree, a checked-out branch, or one with commits the PR never contained. Add `--keep-remote` only if told to leave the remote branch.
+`--delete` removes the clean worktree (never forced) and the local branch together, or neither, but only when it can prove the work is merged: the branch tip is already in the default branch, the tip is exactly the head of this merged PR, or every commit on the branch is patch-equivalent to a commit already in the default branch (squash and rebase merges, where `git branch -d` would refuse though nothing is lost). It keeps, and says why, a branch with an open PR, a protected branch (`main`, `master`, the default branch, anything passed with `--protect <branch>` and anything in `REAP_PROTECTED_BRANCHES`), a dirty worktree, a checked-out branch, or one with commits the PR never contained. The remote branch is left alone unless you add `--delete-remote`; add it only when told to delete the remote branch too (it deletes only a remote copy that is the same commit as the local branch or already in the default branch).
 
 Do not remove a worktree or delete a branch by hand in place of this, and do not reach for `-D` yourself: if the script keeps a branch, report its reason in the table and leave it for the owner. If the branch is the one checked out, `git checkout <baseRefName>` first (stash nothing, move nothing: if that is not clean, stop and report). A branch that no longer exists locally is already clean, not an error.
 

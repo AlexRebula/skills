@@ -7,7 +7,9 @@ outcome: "A list of leftover branches safe to remove."
 
 `reap-ticket-branches` finds local git branches and worktrees left behind by a ticket that was closed or abandoned without ever getting a merged PR of its own: the case a PR-merge cleanup has no trigger for. Given a ticket reference (or an exact branch name) and one or more repo paths, it scans for every branch whose name contains that ticket's number as a delimited segment (`841` matches `fix/841-foo`, never `fix/8410-foo` or `fix/1841-foo`), finds any dedicated worktree it lives in via `git worktree list`, and classifies each match against GitHub: merged via PR, open PR never merged, closed PR never merged, no PR found, or PR state unavailable (no `gh`, no auth, no GitHub remote).
 
-It is strictly read-only. It never deletes anything itself. It prints findings and the exact `git` command(s) to run, so the actual destructive step stays a deliberate, visible action, still subject to whatever safety hooks gate a directly-run branch delete.
+By default it is read-only: it prints findings and the exact `git` command(s) to run. With `--delete` it removes only what it can prove is merged, by one of three proofs: the branch tip is already in the default branch, the tip is a merged PR's head, or every commit on the branch is patch-equivalent to a commit already in the default branch (which catches squash-merged and rewritten-history branches). The worktree and local branch go together or not at all, and the remote branch is deleted only when you add `--delete-remote`. The default branch and anything named with `--protect` are never touched.
+
+With `--scan-merged` it scans one repo, or several (repeat `--repo`), and prints a short decision list: branches that are safe to remove, branches holding commits found nowhere else (with commit count and age), worktrees with uncommitted changes, and detached worktrees (with their purpose when it can be inferred).
 
 [pr-merged](./pr-merged.md)'s own branch/worktree cleanup step (Step 4) delegates here in direct-branch mode, passing the exact branch it already knows rather than re-running ticket matching. That keeps one implementation behind both the "PR merged" and "ticket closed without a PR" paths instead of two that can drift apart.
 
@@ -25,7 +27,7 @@ This skill is deliberately tracker-agnostic: the reference it matches is just a 
 
 **Does this skill delete anything?**
 
-No. Every finding comes with the command(s) to run, never a command it runs for you. A safe `git branch -d` for a confirmed-merged branch; both the safe `-d` attempt and a force `-D` fallback (explicitly labeled as needing your own confirmation) for every other state.
+Not unless you pass `--delete`, and then only what is provably merged. Otherwise every finding comes with the command(s) to run, never a command it runs for you. A safe `git branch -d` for a confirmed-merged branch; both the safe `-d` attempt and a force `-D` fallback (explicitly labeled as needing your own confirmation) for every other state.
 
 **What if the branch is the one currently checked out?**
 
@@ -44,7 +46,8 @@ The git-level finding (branch, commit, worktree) is still reported; PR state is 
 - Every match is reported with its branch, short commit, worktree path (if any), and GitHub PR state.
 - The currently checked-out branch is flagged but never offered a delete command.
 - A merged branch gets a safe `-d` recommendation; anything else gets both `-d` and a labeled `-D` fallback.
-- Nothing is deleted by the script itself — only printed.
+- Nothing is deleted unless `--delete` is passed, and then only provably merged branches (with their clean worktree) are removed.
+- A scan over several repos lists only removable branches, unique-work branches, dirty worktrees and detached worktrees, or says there is nothing to decide.
 
 ## Where it fits
 
