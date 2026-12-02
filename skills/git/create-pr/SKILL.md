@@ -124,6 +124,16 @@ npm run check:verify:smart
 
 Do not continue to Phase 1 if the gate fails. Fix the failures first.
 
+#### Step 3b: Full gate, once per PR (repos with a two-tier gate)
+
+If the repo's `package.json` has a `gate:full:status` script, the full gate must have passed for this exact tree before the PR opens:
+
+```sh
+npm run gate:full:status   # exit 0 + "full gate: PASSED for tree <hash>"; exit 1 when missing
+```
+
+If it exits 1, run `npm run gate:full` first (it runs the full gate and records the stamp; it takes minutes, so run it in the background) and re-check. Do not open the PR until `gate:full:status` exits 0. Keep the short tree hash from its output for the checklist. Any commit made after the stamp (even a review fix) needs a new full run. Repos without `gate:full:status` skip this step. If the repo has no commits to stamp or the tree is dirty, commit first.
+
 ---
 
 ## Phase 1: PR creation
@@ -212,6 +222,7 @@ review threads are blocking vs tracked-deferred vs won't-fix. Reviewers apply TH
 ## Checklist
 
 - [ ] Quality gate passes
+- [ ] Full gate passed for this exact tree (`<short tree hash>`), only when the repo has `gate:full:status`
 - [ ] Tests added or updated where applicable
 - [ ] No secrets or credentials in changed files
 
@@ -289,6 +300,7 @@ Report back with:
 
 - Phase 0 result: any commits moved or flag to skip hygiene next time
 - Quality gate result: pass / fail (if fail: what failed)
+- Full gate: the tree hash it passed for, or "not applicable" (no `gate:full:status` script)
 - PR URL and number
 - Draft or ready-for-review — always state which, not just when `draft` was passed
 - Whether a review was triggered
