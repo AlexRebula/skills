@@ -5,6 +5,18 @@ description: Ingest a raw source file into the personal wiki. It reads the sourc
 
 Ingest a raw source into the wiki at `{{WIKI_ROOT}}`.
 
+## Scope: an ingest is not research (non-overridable)
+
+An ingest records **what the source says, as the source says it**. Nothing more.
+
+- **Never** add your own opinions, verdicts, fact-checks, corrections, "partly true / wrong / weakest claim" labels, counterpoints, caveats, bias assessments, historiography, or outside context to a takeaway, source page, concept page, deep dive, index line, or log line.
+- Every claim is attributed to its speaker/author ("Murray argues…", "the video claims…"). Do not restate a claim in the wiki's own voice.
+- Do not pull in facts from memory or the web to complement, check, or contradict the source. Do not suggest where a claim could be verified.
+- If the user wants verification or analysis, that is a separate research task they will ask for explicitly. Its output goes in its own page (e.g. via `/query --save` or `/research`), never inside an ingested source.
+- Unsure whether a sentence is "what the source says" or "something you added"? Cut it.
+
+---
+
 ## Arguments
 
 - `/ingest <path>`: path to the raw source file (absolute or relative to wiki root). Required. Ask if omitted.
@@ -165,6 +177,8 @@ Wait for confirmation only if the PII is significant (names + sensitive context 
 ## Step 3: Discuss key takeaways
 
 Present a brief summary (2–3 sentences) of what the source is about, then list 5–7 candidate key takeaways as bullet points.
+
+Takeaways are **only what the source says**, attributed to its speaker/author. No assessment, verdicts, fact-checks, counterpoints, or outside knowledge (see **Scope: an ingest is not research**). Do not propose research or verification notes for the concept pages either.
 
 Ask the user:
 
