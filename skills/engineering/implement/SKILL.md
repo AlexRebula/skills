@@ -25,7 +25,9 @@ Run these before writing any code, not after:
 
 Use /tdd where possible, at pre-agreed seams.
 
-Run typechecking regularly, single test files regularly, and the full test suite once at the end.
+Run typechecking regularly, single test files regularly, and the full test suite once at the end. That final full run is the quality gate run before the push (see "Quality gate" below), not an extra run beside it. In a repo with a `gate:full:status` script, it is `npm run gate:full`, run once before the push so the push skips by stamp. Elsewhere, the push hook is the gate run: do not also run the gate by hand.
+
+**A ticket with several tasks (a batch) is one branch, one push.** Commit after each task, but do not push between tasks: every push runs the pre-push gate. Push once, when every task is done and the independent-review gate below has passed, so review fixes land before the gate runs.
 
 ## Visual verification is never agent-performed
 
@@ -35,7 +37,7 @@ Implement everything mechanically verifiable (types, lint, tests, build) to comp
 
 ## Quality gate
 
-Whenever this work runs the repo's quality gate, run the repo's smart (affected-only) gate when it has one (for example `npm run check:verify:smart`). Run the full gate only when the owner asks for it. See the session guidelines, step 8.
+Whenever this work runs the repo's quality gate, run the repo's smart (affected-only) gate when it has one (for example `npm run check:verify:smart`). Run the full gate only when the owner asks for it, or once per PR where the repo requires it (`gate:full:status`; see `create-pr`, Step 3b), and then before the first push so the push skips its own run. See the session guidelines, step 8.
 
 ## Independent-review gate (required, not optional)
 

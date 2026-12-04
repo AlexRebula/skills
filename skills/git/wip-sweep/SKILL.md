@@ -61,9 +61,18 @@ For each selected dirty repo:
    git -C <repo-path> ls-files --others --exclude-standard
    ```
 
-2. Group the dirty files by logical concern (e.g. "stories cleanup", "ci config", "docs updates"). If the developer agreed to grouping, create one branch per group. If not, create one branch for all dirty files in the repo.
+2. **Unfinished work branch.** First decide whether the repo's current non-default branch holds unfinished work (for example a batch whose ticket still has open tasks), with or without a draft PR. In interactive mode, ask. In `auto` mode, do not stop to ask: treat the branch as unfinished when the caller's scope names it so, or when the issue number in the branch name points at an issue with unchecked task boxes (`gh issue view <N> --json body`); otherwise carry on as before. If it is unfinished, commit the dirty files that belong to that work to the current branch, with no new branch and no `checkout -b`:
 
-3. **Determine the OSS §2.1-compliant branch prefix.** Common mappings:
+   ```sh
+   git -C <repo-path> add <files>
+   git -C <repo-path> commit -m "chore: wip snapshot (<group>)"
+   ```
+
+   Leave that branch out of T3 and T4 entirely (no push, no PR-open, no PR description update): every push runs the pre-push gate, so pushing a half-done branch costs a gate run and adds nothing the local commit doesn't already give. Report it as "committed locally, not pushed (unfinished work)".
+
+3. Group the remaining dirty files by logical concern (e.g. "stories cleanup", "ci config", "docs updates"). If the developer agreed to grouping, create one branch per group. If not, create one branch for all dirty files in the repo.
+
+4. **Determine the OSS §2.1-compliant branch prefix.** Common mappings:
    - `docs/**`, `*.md` only → `docs/`
    - Config/tooling files (`.json`, `.yml`, `.mjs`) → `chore/`
    - Source (`.tsx`, `.ts` component or page) → `feature/`
@@ -79,7 +88,7 @@ For each selected dirty repo:
    - CI config group → `chore/20260523-ci-config` / `chore(standup-prep): snapshot (ci-config, 2026-05-23)`
    - Component work → `feature/20260523-stat-card-progress` / `feature(standup-prep): snapshot (stat-card, 2026-05-23)`
 
-4. Present the full plan:
+5. Present the full plan:
 
    > "I will create the following snapshot commits (OSS §2.1 branch names):
    >
@@ -89,9 +98,9 @@ For each selected dirty repo:
    >
    > Proceed with local commits? [y/n/edit]"
 
-   **In `auto` mode, for an auto-eligible group** (see "Auto-eligibility" above): print this same plan text, but skip the question — do not wait for an answer, proceed straight to step 5 for that group. A group that isn't auto-eligible still asks, exactly as above.
+   **In `auto` mode, for an auto-eligible group** (see "Auto-eligibility" above): print this same plan text, but skip the question: do not wait for an answer, proceed straight to step 6 for that group. A group that isn't auto-eligible still asks, exactly as above.
 
-5. If confirmed (interactive mode) or auto-eligible (auto mode), run:
+6. If confirmed (interactive mode) or auto-eligible (auto mode), run:
    ```sh
    git -C <repo-path> checkout -b <prefix>/YYYYMMDD-<group-slug>
    git -C <repo-path> add <files-in-group>
@@ -107,6 +116,8 @@ After T2 completes, ask:
 > "Push WIP branches to remote? [y=all / n=none / list repo names to push selectively]"
 
 **In `auto` mode, for an auto-eligible group:** skip this question — print `Pushing <branch> to origin (auto)...` and push immediately. A group that isn't auto-eligible still asks, exactly as above.
+
+Never push a branch that T2 step 2 marked unfinished, in either mode.
 
 For each confirmed (interactive) or auto-eligible (auto) repo:
 

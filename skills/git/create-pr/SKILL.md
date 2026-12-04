@@ -111,7 +111,15 @@ git push --force-with-lease origin <branch>
 
 ### Step 3: Run the quality gate
 
-> **⚙️ Configurable (quality gate command):** The command below is a typical example. Replace it with your own gate command, and prefer its smart (affected-only) mode when the repo has one: run the full gate only when the owner asks. A quality gate is any command that exits 0 when formatting, linting, type-checking, and tests all pass. Common alternatives:
+**The same tree is never gated twice.** A gate run costs minutes. Decide which case you are in, in this order, and do only what that case says (Steps 1 and 2, the branch checks, always run):
+
+1. **The repo's `package.json` has a `gate:full:status` script.** Run `npm run gate:full:status`. If it exits 0 for HEAD, the gate is done: skip the command below and Step 3b's run. If it exits 1, do not run the smart command below: go straight to Step 3b and run `gate:full` once (a full pass also covers the smart gate).
+2. **No `gate:full:status` script, and the pre-push hook already ran its gate and passed for this exact HEAD earlier in this session.** The gate is done: skip the command below and quote the hook's output in the report.
+3. **Otherwise**, run the gate command below once.
+
+Say which case applied in the final report.
+
+> **⚙️ Configurable (quality gate command):** The command below is a typical example. Replace it with your own gate command, and prefer its smart (affected-only) mode when the repo has one: run the full gate only when the owner asks, or once per PR in a repo with a two-tier gate (Step 3b). A quality gate is any command that exits 0 when formatting, linting, type-checking, and tests all pass. Common alternatives:
 >
 > - `npm run lint && npm run typecheck && npm test`
 > - `pnpm check`
@@ -133,6 +141,8 @@ npm run gate:full:status   # exit 0 + "full gate: PASSED for tree <hash>"; exit 
 ```
 
 If it exits 1, run `npm run gate:full` first (it runs the full gate and records the stamp; it takes minutes, so run it in the background) and re-check. Do not open the PR until `gate:full:status` exits 0. Keep the short tree hash from its output for the checklist. Any commit made after the stamp (even a review fix) needs a new full run. Repos without `gate:full:status` skip this step. If the repo has no commits to stamp or the tree is dirty, commit first.
+
+**Cheapest order: full gate before the push.** A full pass also records the stamp the pre-push hook checks, so running `npm run gate:full` before the branch's first push makes the push skip its gate, and Step 3 skips too: the PR costs one gate run, not two or three. When the branch is not pushed yet, run `gate:full` first (this is Step 3 case 1), then push, then go on to Phase 1.
 
 ---
 

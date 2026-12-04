@@ -85,7 +85,9 @@ Read the `git status --porcelain` output for each dirty repo and assign every fi
 
 ## Phase 4: Match each group to an existing remote branch
 
-For each group, scan the remote branch list for a match using these rules in priority order:
+**Unfinished work branch first.** If the repo is on a non-default branch (with or without a draft PR), ask whether it holds unfinished work, for example a batch whose ticket still has open tasks. If it is unfinished, every group whose files belong to that work goes to that current branch: no new branch, and **no push** in Phase 6. Every push runs the pre-push gate, and a half-done branch pushed to save it costs a gate run and nothing more; the commit alone already keeps the work safe. Report it as "committed locally, not pushed (unfinished work)".
+
+For each other group, scan the remote branch list for a match using these rules in priority order:
 
 1. **Topic keyword match**: any remote branch whose name contains a keyword from the group label (e.g. group `component:stat-card` matches `feature/stat-card-tdd`, `fix/stat-card-overflow`, `chore/stat-card-cleanup`)
 2. **Today's WIP branch**: a `chore/YYYYMMDD*` branch where the date is today's date
@@ -97,6 +99,7 @@ Print the decision for every group before touching any files:
 [my-app]   component:stat-card  →  feature/stat-card-tdd  (existing remote, keyword match)
 [my-lib]   docs                 →  no match → will create docs/session-wrap-model-tracking
 [my-site]  chore:config         →  no match → will create chore/eslint-rule-updates
+[my-sdk]   batch work           →  current branch, unfinished: commit only, no push
 ```
 
 If a match would require switching away from a branch that has its own unstaged work, warn and treat it as no-match instead. Never silently discard local state.
@@ -142,7 +145,7 @@ git -C <repo-path> add <file1> <file2> ...
 # Commit with a meaningful save-state message (Conventional Commit format)
 git -C <repo-path> commit -m "chore: wip snapshot (<group label>)"
 
-# Push, setting upstream on new branches
+# Push, setting upstream on new branches (skip for an unfinished work branch, see Phase 4)
 git -C <repo-path> push -u origin HEAD
 ```
 

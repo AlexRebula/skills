@@ -47,6 +47,12 @@ Give each ticket its **blocking edges**: the other tickets that must complete be
 
 **Wide refactors are the exception to vertical slicing.** A **wide refactor** is one mechanical change (rename a column, retype a shared symbol) whose **blast radius** fans across the whole codebase, so a single edit breaks thousands of call sites at once and no vertical slice can land green. Don't force it into a tracer bullet; sequence it as **expand–contract**. First expand: add the new form beside the old so nothing breaks. Then migrate the call sites over in batches sized by blast radius (per package, per directory), each batch its own ticket blocked by the expand, keeping CI green batch to batch because the old form still exists. Finally contract: delete the old form once no caller remains, in a ticket blocked by every migrate batch. When even the batches can't stay green alone, keep the sequence but let them share an integration branch that all block a final integrate-and-verify ticket; green is promised only there.
 
+**Batched parents: one ticket per repo per batch.** When the parent issue groups its work into batches and says each batch is built and reviewed together, the batch is the ticket, not the slice. Write one ticket per repo per batch, only when that batch is about to start, and list the batch's slices as a checklist of tasks inside it. Each such ticket is one branch, one PR, one `/review-pr --branch` run and one quality-gate run for the whole batch: every push runs the pre-push gate, so a ticket per slice multiplies gate runs for no extra safety. In a batch ticket:
+
+- the Definition of Done states the gate and the review once, for the batch, and says to push only when every task is done;
+- the "Context for whoever picks this up" section may list exact file paths for code that already exists and must be reused, not rebuilt (one more exception to Step 5's rule against specific file paths);
+- the parent's own instructions for its batches win over the defaults in this skill.
+
 ### 4. Quiz the user
 
 Present the proposed breakdown as a numbered list. For each ticket, show:
@@ -75,6 +81,8 @@ Publish the approved tickets. **How** depends on the tracker `/setup-engineering
 
 - When creating a new child issue: `gh issue create --parent <parent-number> ...`
 - When linking an already-created child: `gh issue edit <parent-number> --add-sub-issue <child-number>`
+
+**Exception: a child in a public repo of a parent in a private repo.** Do not link it natively, and do not name the parent or its repo in the child: a public issue must not point at a private one. Add the child's link to the parent's own checklist instead, and write the child's context so it stands alone without the parent.
 
 A "Parent: #N" line in the body (as in `<issue-template>` below) is still useful prose context, but it is not a substitute for the native link — the native link is what drives GitHub's own progress tracking on the parent, and is what this convention requires. Neither the native link nor the "Parent: #N" line is a substitute for the "Context for whoever picks this up" section below, either: the native link communicates the *relationship*, not the *content* — an agent grabbing the child issue still needs the substance inline, not a pointer it has to go fetch and interpret cold.
 
