@@ -210,7 +210,9 @@ Collect every `✅` and the valid portion of every `⚠️`, then fix them in on
 Commit once, then push once. The push also carries the merge commit from step 2b, if there is one. The gate runs exactly once for this tree, in one of two ways:
 
 - the repo's `package.json` has a `gate:full:status` script: run `npm run gate:full`, then push (the stamp makes the hook skip, and the PR needs a full pass for the new tree anyway);
-- otherwise: just push. The pre-push hook is the gate run; do not run the gate by hand first.
+- otherwise, check what the repo's pre-push hook runs (`.githooks/pre-push`, or the path in `git config core.hooksPath`):
+  - the hook runs the quality gate: just push. The push is the gate run; do not run the gate by hand first.
+  - the hook runs no gate (some only check the branch name): run the gate once by hand, then push.
 
 ```sh
 git add -A
