@@ -47,6 +47,8 @@ npm ci
 <qualityGateCommand>
 ```
 
+**Skip the gate when `main`'s tree already passed it.** Stamps are keyed by tree content, and a merged branch that was up to date with `main` usually leaves `main` on the very tree its PR's full gate passed. When the source repo's `package.json` has a `gate:full:status` script and `npm run gate:full:status` exits 0 on `main`, skip `<qualityGateCommand>` and say so. The build step below still runs, always.
+
 **Export the token before the first npm command, not just before publishing.** When the repo's own `.npmrc` reads the registry token from `${NODE_AUTH_TOKEN}`, every npm command that touches the private registry (`npm ci`, `npm install`, `npm view`, `npm pack`) needs it in the shell, not only `publish`. A `401 Unauthorized` from any of them is most often this variable being unset in a fresh shell, not an expired token. Check `echo ${NODE_AUTH_TOKEN:+set}` before rotating the token.
 
 **Gotcha to check for, not assume away**: if the quality gate includes any local-only safety check (gitignored, not part of the repo's real CI — e.g. a personal banned-terms list), a failure there can be that check being stricter than what CI actually enforces, not a real gate failure. Confirm by moving the local-only file aside, re-running the gate, and restoring it immediately after — never leave it moved, and never treat a genuine failure (one that persists with the file moved aside) as anything but a real blocker.
@@ -122,6 +124,8 @@ If a name is missing from the registry tarball, that version is broken: rebuild,
 Completion: `git status --short` on the source repo shows clean, the registry tarball contains the merged work's exports, and the registry's `dist-tags` for the package show a `canary` (or equivalent) version newer than what the target consumer currently pins (`npm view <package-name> dist-tags --<scope>:registry=<registry-url>`).
 
 ## Phase 2: Bump the consumer
+
+**Put the bump where the consumer's work is.** When the consumer has its own changes waiting for this canary (adopting a new export, replacing code the release makes redundant), make the bump on that branch, so the bump and the adoption are one PR and one gate run. A separate bump PR costs a second gate run and a second review for the same release. Only bump on a branch of its own when the consumer has nothing else to change.
 
 ```bash
 cd <consumers[consumer-name]>

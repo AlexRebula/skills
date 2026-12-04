@@ -61,9 +61,11 @@ For each selected dirty repo:
    git -C <repo-path> ls-files --others --exclude-standard
    ```
 
-2. Group the dirty files by logical concern (e.g. "stories cleanup", "ci config", "docs updates"). If the developer agreed to grouping, create one branch per group. If not, create one branch for all dirty files in the repo.
+2. **Unfinished work branch.** If the repo is already on a non-default branch with no open PR, ask (in `auto` mode too) whether it holds unfinished work, such as a batch whose ticket still has open tasks. If yes, commit that work to the current branch, create no new branch for it, and leave it out of T3 and T4: every push runs the pre-push gate, so pushing a half-done branch costs a gate run and adds nothing the local commit doesn't already give. Report it as "committed locally, not pushed (unfinished work)".
 
-3. **Determine the OSS §2.1-compliant branch prefix.** Common mappings:
+3. Group the remaining dirty files by logical concern (e.g. "stories cleanup", "ci config", "docs updates"). If the developer agreed to grouping, create one branch per group. If not, create one branch for all dirty files in the repo.
+
+4. **Determine the OSS §2.1-compliant branch prefix.** Common mappings:
    - `docs/**`, `*.md` only → `docs/`
    - Config/tooling files (`.json`, `.yml`, `.mjs`) → `chore/`
    - Source (`.tsx`, `.ts` component or page) → `feature/`
@@ -79,7 +81,7 @@ For each selected dirty repo:
    - CI config group → `chore/20260523-ci-config` / `chore(standup-prep): snapshot (ci-config, 2026-05-23)`
    - Component work → `feature/20260523-stat-card-progress` / `feature(standup-prep): snapshot (stat-card, 2026-05-23)`
 
-4. Present the full plan:
+5. Present the full plan:
 
    > "I will create the following snapshot commits (OSS §2.1 branch names):
    >
@@ -89,9 +91,9 @@ For each selected dirty repo:
    >
    > Proceed with local commits? [y/n/edit]"
 
-   **In `auto` mode, for an auto-eligible group** (see "Auto-eligibility" above): print this same plan text, but skip the question — do not wait for an answer, proceed straight to step 5 for that group. A group that isn't auto-eligible still asks, exactly as above.
+   **In `auto` mode, for an auto-eligible group** (see "Auto-eligibility" above): print this same plan text, but skip the question — do not wait for an answer, proceed straight to step 6 for that group. A group that isn't auto-eligible still asks, exactly as above.
 
-5. If confirmed (interactive mode) or auto-eligible (auto mode), run:
+6. If confirmed (interactive mode) or auto-eligible (auto mode), run:
    ```sh
    git -C <repo-path> checkout -b <prefix>/YYYYMMDD-<group-slug>
    git -C <repo-path> add <files-in-group>

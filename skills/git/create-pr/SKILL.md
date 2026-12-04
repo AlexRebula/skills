@@ -111,6 +111,13 @@ git push --force-with-lease origin <branch>
 
 ### Step 3: Run the quality gate
 
+**First, check whether this exact tree already passed.** A gate run costs minutes, and the same tree never needs two. Skip the gate command below (keep Steps 1 and 2) when either is true:
+
+- the repo's `package.json` has a `gate:full:status` script and `npm run gate:full:status` exits 0 for HEAD (a full pass also covers the smart gate), or
+- the repo has no pass stamp, and the pre-push hook ran its gate and passed for this exact HEAD earlier in this session (quote the hook's output in the report).
+
+Say which one applied in the final report. Otherwise, run the gate:
+
 > **⚙️ Configurable (quality gate command):** The command below is a typical example. Replace it with your own gate command, and prefer its smart (affected-only) mode when the repo has one: run the full gate only when the owner asks. A quality gate is any command that exits 0 when formatting, linting, type-checking, and tests all pass. Common alternatives:
 >
 > - `npm run lint && npm run typecheck && npm test`
@@ -133,6 +140,8 @@ npm run gate:full:status   # exit 0 + "full gate: PASSED for tree <hash>"; exit 
 ```
 
 If it exits 1, run `npm run gate:full` first (it runs the full gate and records the stamp; it takes minutes, so run it in the background) and re-check. Do not open the PR until `gate:full:status` exits 0. Keep the short tree hash from its output for the checklist. Any commit made after the stamp (even a review fix) needs a new full run. Repos without `gate:full:status` skip this step. If the repo has no commits to stamp or the tree is dirty, commit first.
+
+**Cheapest order: full gate before the push.** A full pass also records the stamp the pre-push hook checks, so running `npm run gate:full` before the branch's first push makes the push skip its gate, and Step 3 above skips too: the PR costs one gate run, not two or three. When the branch is not pushed yet, run `gate:full` first, then push, then continue here.
 
 ---
 

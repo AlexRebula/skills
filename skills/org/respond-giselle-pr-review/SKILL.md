@@ -93,10 +93,9 @@ After resolving:
 ```sh
 git add -A
 git commit -m "chore: merge <base-branch>, resolve conflicts before PR review response"
-git push origin <pr-branch>
 ```
 
-Note the merge commit SHA. Include it in your report to the branch owner.
+Do not push the merge on its own: every push runs the pre-push gate, so a separate push costs a second gate run in the same review round. It goes out with the fixes in step 6. Note the merge commit SHA. Include it in your report to the branch owner.
 
 **If any CI check is failing:**
 
@@ -208,7 +207,7 @@ For each thread that contains a GitHub suggested change block:
 
 Collect every `✅` and the valid portion of every `⚠️`, then fix them in one working session.
 
-Right before pushing, run the repo quality gate, commit once, and push once:
+Commit once, then run the quality gate once and push once. The push also carries the merge commit from step 2b, if there is one. Every push runs the pre-push gate, so do not run the same gate by hand and then push. Where the repo's `package.json` has a `gate:full:status` script, run `npm run gate:full` before the push: its stamp makes the hook skip, and the PR needs a full pass for the new tree anyway. Elsewhere, the push hook is the gate run:
 
 ```sh
 git add -A
