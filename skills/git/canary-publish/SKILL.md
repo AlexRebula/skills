@@ -47,7 +47,7 @@ npm ci
 <qualityGateCommand>
 ```
 
-**Skip the gate when `main`'s tree already passed it.** Stamps are keyed by tree content, and a merged branch that was up to date with `main` usually leaves `main` on the very tree its PR's full gate passed. When the source repo's `package.json` has a `gate:full:status` script and `npm run gate:full:status` exits 0 on `main`, skip `<qualityGateCommand>` and say so. The build step below still runs, always.
+**Skip the gate when `main`'s tree already passed it.** Repos with a two-tier gate keep a local pass stamp (a record that one exact tree, by content, already passed the full gate), and a merged branch that was up to date with `main` usually leaves `main` on the very tree its PR's full gate passed. When the source repo's `package.json` has a `gate:full:status` script and `npm run gate:full:status` exits 0 on `main`, skip `<qualityGateCommand>` and say so. The build step below still runs, always.
 
 **Export the token before the first npm command, not just before publishing.** When the repo's own `.npmrc` reads the registry token from `${NODE_AUTH_TOKEN}`, every npm command that touches the private registry (`npm ci`, `npm install`, `npm view`, `npm pack`) needs it in the shell, not only `publish`. A `401 Unauthorized` from any of them is most often this variable being unset in a fresh shell, not an expired token. Check `echo ${NODE_AUTH_TOKEN:+set}` before rotating the token.
 

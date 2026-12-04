@@ -1,8 +1,8 @@
 ---
-'alexrebula-skills': patch
+'alexrebula-skills': minor
 ---
 
-Skills that push, open PRs or write tickets no longer run the quality gate twice for the same tree. In a repo whose pre-push hook runs the gate on every push, each push costs a full run, so:
+Skills that push, open PRs or write tickets no longer run the quality gate twice for the same tree. In a repo whose pre-push hook runs the gate on every push, each push costs a full run. Some repos also keep a local pass stamp, a record that one exact tree already passed, checked with `npm run gate:full:status`; a push of a stamped tree skips the hook's run. So:
 
 - `create-pr` skips its gate run when `gate:full:status` already passes for HEAD, or when the pre-push hook passed for this exact HEAD in the session, and recommends running `gate:full` before the first push so the push skips by stamp.
 - `respond-pr-review` and `respond-giselle-pr-review` no longer push the base-branch merge on its own; it goes out with the review fixes in one push, after one gate run.

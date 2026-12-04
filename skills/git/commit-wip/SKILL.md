@@ -85,7 +85,7 @@ Read the `git status --porcelain` output for each dirty repo and assign every fi
 
 ## Phase 4: Match each group to an existing remote branch
 
-**Unfinished work branch first.** If the repo is already on a non-default branch with no open PR, ask (in every mode) whether it holds unfinished work, such as a batch whose ticket still has open tasks. If yes, every group whose files belong to that work goes to that current branch: no new branch, and **no push** in Phase 6. Every push runs the pre-push gate, and a half-done branch pushed to save it costs a gate run and nothing more; the commit alone already keeps the work safe. Report it as "committed locally, not pushed (unfinished work)".
+**Unfinished work branch first.** If the repo is on a non-default branch (with or without a draft PR), ask whether it holds unfinished work, for example a batch whose ticket still has open tasks. If it is unfinished, every group whose files belong to that work goes to that current branch: no new branch, and **no push** in Phase 6. Every push runs the pre-push gate, and a half-done branch pushed to save it costs a gate run and nothing more; the commit alone already keeps the work safe. Report it as "committed locally, not pushed (unfinished work)".
 
 For each other group, scan the remote branch list for a match using these rules in priority order:
 
@@ -99,6 +99,7 @@ Print the decision for every group before touching any files:
 [my-app]   component:stat-card  →  feature/stat-card-tdd  (existing remote, keyword match)
 [my-lib]   docs                 →  no match → will create docs/session-wrap-model-tracking
 [my-site]  chore:config         →  no match → will create chore/eslint-rule-updates
+[my-sdk]   batch work           →  current branch, unfinished: commit only, no push
 ```
 
 If a match would require switching away from a branch that has its own unstaged work, warn and treat it as no-match instead. Never silently discard local state.

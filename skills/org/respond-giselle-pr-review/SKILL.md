@@ -207,7 +207,10 @@ For each thread that contains a GitHub suggested change block:
 
 Collect every `✅` and the valid portion of every `⚠️`, then fix them in one working session.
 
-Commit once, then run the quality gate once and push once. The push also carries the merge commit from step 2b, if there is one. Every push runs the pre-push gate, so do not run the same gate by hand and then push. Where the repo's `package.json` has a `gate:full:status` script, run `npm run gate:full` before the push: its stamp makes the hook skip, and the PR needs a full pass for the new tree anyway. Elsewhere, the push hook is the gate run:
+Commit once, then push once. The push also carries the merge commit from step 2b, if there is one. The gate runs exactly once for this tree, in one of two ways:
+
+- the repo's `package.json` has a `gate:full:status` script: run `npm run gate:full`, then push (the stamp makes the hook skip, and the PR needs a full pass for the new tree anyway);
+- otherwise: just push. The pre-push hook is the gate run; do not run the gate by hand first.
 
 ```sh
 git add -A

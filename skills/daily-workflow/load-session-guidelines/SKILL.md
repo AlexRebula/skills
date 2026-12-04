@@ -141,7 +141,7 @@ Run the full gate only when the owner asks for it, or when the repo has no smart
 
 **Never run a gate twice for the same tree.** Every push runs the pre-push gate, so each push costs a run. While working, run only the tests of the folders you changed and the typecheck; commit as often as you like; push when the work is finished, not after each step. When the work is split into batches, push once per batch.
 
-**Why:** the full gate rebuilds everything and can take many minutes. The smart gate is the one that decides whether a push and a PR pass, so running the full gate adds waiting without adding safety.
+**Why:** the full gate rebuilds everything and can take many minutes. The smart gate is the one that decides whether a push and a PR pass, so running the full gate beyond the once-per-PR run adds waiting without adding safety.
 
 ## Done
 
