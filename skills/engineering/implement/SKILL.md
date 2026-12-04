@@ -25,7 +25,7 @@ Run these before writing any code, not after:
 
 Use /tdd where possible, at pre-agreed seams.
 
-Run typechecking regularly, single test files regularly, and the full test suite once at the end. That final full run is the quality gate run before the push (see "Quality gate" below), not an extra run beside it. In a repo with a `gate:full:status` script, it is `npm run gate:full`, run once before the push so the push skips by stamp. Elsewhere, the push hook is the gate run: do not also run the gate by hand.
+Run typechecking regularly, single test files regularly, and the full test suite once at the end. That final full run is the quality gate run before the push (see "Quality gate" below), not an extra run beside it. In a repo with a `gate:full:status` script, it is `npm run gate:full`, run once before the push so the push skips by stamp. Elsewhere, check what the repo's pre-push hook runs (`.githooks/pre-push`, or the path in `git config core.hooksPath`): if it runs the quality gate, the push is the gate run, so do not also run the gate by hand; if it does not (some hooks only check the branch name), run the gate once by hand, then push.
 
 **A ticket with several tasks (a batch) is one branch, one push.** Commit after each task, but do not push between tasks: every push runs the pre-push gate. Push once, when every task is done and the independent-review gate below has passed, so review fixes land before the gate runs.
 
