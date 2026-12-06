@@ -69,8 +69,10 @@ If the token your app's own `.npmrc` expects (check for a line like `//npm.pkg.g
 
 ```sh
 vercel whoami          # confirms auth; `vercel login` if not
-ls .vercel/project.json 2>/dev/null || vercel link   # links this checkout to its Vercel project if not already
+ls .vercel/project.json   # the folder must already be linked
 ```
+
+If there is no `.vercel/project.json`, **stop**. Do not run `vercel link` or `vercel deploy` to find out what happens: in an unlinked folder they create a new project, and a deploy uploads the whole folder, including files that git ignores (the Vercel CLI does not read `.gitignore`). Tell the owner which folder you are in, ask which Vercel project it belongs to, and link only after they name it (`vercel link --project <name>`, never with `--yes` and never to create a new project unless they ask for one).
 
 **Missing registry auth token** (only if the diagnosis above found this): adding an environment variable to a Vercel project is an account-settings change — get explicit confirmation before doing it, every time, even under an otherwise-authorized "just get it deployed" request. State plainly what you're about to add and where it comes from.
 
@@ -91,9 +93,12 @@ Vercel stores Production and Preview values as `sensitive` by default: once set,
 
 ```sh
 cd <repo>
+cat .vercel/project.json   # say which project this will deploy to before going on
 vercel deploy            # preview
 vercel deploy --prod     # production
 ```
+
+**A deploy command you hand to the owner to run themselves** always starts with `cd <full path> &&` (their terminal may be open in a different repo) and never has `--yes`, which would answer the link and create-project prompts silently. Give one command per repo, each with its own path.
 
 `vercel deploy` uploads and builds the current local working tree directly — it does not go through Vercel's git integration and does not care whether the branch is pushed, so it reflects exactly what's on disk right now, including anything not yet pushed. Deploy from a clean, intended commit (check `git status`/`git log` first) so what ships matches what you think it does.
 
