@@ -140,7 +140,7 @@ If the repo's `package.json` has a `gate:full:status` script, the full gate must
 npm run gate:full:status   # exit 0 + "full gate: PASSED for tree <hash>"; exit 1 when missing
 ```
 
-If it exits 1, run `npm run gate:full` first (it runs the full gate and records the stamp; it takes minutes, so run it in the background) and re-check. Do not open the PR until `gate:full:status` exits 0. Keep the short tree hash from its output for the checklist. Any commit made after the stamp (even a review fix) needs a new full run. Repos without `gate:full:status` skip this step. If the repo has no commits to stamp or the tree is dirty, commit first.
+If it exits 1, run `npm run gate:full` first (it runs the full gate and records the stamp; it takes minutes, so run it in the background) and re-check. Do not open the PR until `gate:full:status` exits 0. Keep the short tree hash from its output for the checklist. A commit made after the stamp, while the PR is not open yet (even a review fix), needs a new full run. **Once the PR is open, no commit does**: not a conflict resolution, not a merge from the base branch, not a review fix. Commit and push, and let the pre-push hook gate it; run the full gate again only when the owner asks. Repos without `gate:full:status` skip this step. If the repo has no commits to stamp or the tree is dirty, commit first.
 
 **Cheapest order: full gate before the push.** A full pass also records the stamp the pre-push hook checks, so running `npm run gate:full` before the branch's first push makes the push skip its gate, and Step 3 skips too: the PR costs one gate run, not two or three. When the branch is not pushed yet, run `gate:full` first (this is Step 3 case 1), then push, then go on to Phase 1.
 
