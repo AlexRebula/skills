@@ -418,4 +418,15 @@ describe('cleanup-component', () => {
     expect(step).toContain('§5.5');
     expect(step).not.toContain('create-giselle-component');
   });
+
+  it('states each part of the stories bar, so none can be dropped silently', () => {
+    const step = SKILL.slice(SKILL.indexOf('### 5. Check Storybook coverage'), SKILL.indexOf('## Out of scope'));
+    expect(step).toMatch(/create the missing `<name>\.stories\.tsx`/);
+    expect(step).toMatch(/add the `Default` story/);
+    expect(step).toMatch(/one per\s+significant variant/);
+    expect(step).toMatch(/title that does not mirror the folder\s+path/);
+    expect(step).toMatch(/name that repeats the component name/);
+    expect(step).toMatch(/real personal data/);
+    expect(step).toMatch(/goes to a data module \(§8\.4, §15\.3\)/);
+  });
 });
