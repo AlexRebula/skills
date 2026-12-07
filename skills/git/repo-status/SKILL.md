@@ -57,3 +57,19 @@ Produce a **dirty state table**:
 | ...          | ...                           | ...         | ...            |
 
 Repos with zero dirty files → ✅ Clean.
+
+## Check branch and worktree names
+
+For each confirmed repo, list the branches and worktrees that cannot be traced to a ticket, or that have gone quiet:
+
+```sh
+git -C "<repo-path>" for-each-ref refs/heads --format='%(refname:short) %(committerdate:short)'
+git -C "<repo-path>" worktree list
+```
+
+Report a branch (and its worktree, if it has one) when either is true:
+
+- **No ticket number:** the name does not match `<type>/<YYYYMMDD>-<issue>-<slug>`. Skip the default branch and the names in `branchNames.exempt` in the repo's `package.json`.
+- **Quiet:** its last commit is more than 14 days old.
+
+This is a report only: rename and delete nothing. Print one line per finding (repo, branch, which rule, last commit date), or "all branches carry a ticket number and are recent".

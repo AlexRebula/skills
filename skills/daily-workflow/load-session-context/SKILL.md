@@ -48,6 +48,10 @@ For each pending task extracted from the wrap file, run two checks before includ
 
 Only include tasks that pass both checks. Do not surface tasks that are already done.
 
+## Branches with no ticket, or gone quiet
+
+Run the "Check branch and worktree names" section of `/repo-status` for the repos named in the latest wrap file and the current repo. Add its findings to the report under **Branches to look at**, and leave that line out when there are none.
+
 ## Report
 
 After loading, print a short summary:

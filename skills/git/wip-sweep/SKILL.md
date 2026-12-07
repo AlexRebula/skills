@@ -81,20 +81,27 @@ For each selected dirty repo:
 
    `wip/` is never valid. Full §2.1 table is in OSS AGENTS.md: fetch on demand if unsure.
 
-   Branch name format: `<prefix>/YYYYMMDD-<group-slug>` Commit format: `<type>(standup-prep): snapshot (<group>, YYYY-MM-DD)`
+   Branch name format: `<prefix>/YYYYMMDD-<issue>-<group-slug>` Commit format: `<type>(standup-prep): snapshot (<group>, YYYY-MM-DD)`
+
+   `<issue>` is the ticket the files belong to, prefixed with the tracker's short name when the ticket lives in another repo (`tracker-1168`). Take it from the current branch name, the caller, or the conversation. Never invent one and never open a new ticket just to name a branch. When there is none:
+
+   - If the repo's branch-name exemptions (`branchNames.exempt` in `package.json`) cover a name that fits the group, use that name.
+   - Otherwise, in interactive mode ask for the number. In `auto` mode leave the group uncommitted and report it as "no ticket number, not swept".
+
+   A repo with `scripts/branch-name.mjs` refuses a bad name at push time, so check first: `node scripts/branch-name.mjs check <branch>`. In a repo with no such script and no ticket anywhere, `<prefix>/YYYYMMDD-<group-slug>` is still fine.
 
    Examples:
-   - Docs group → `docs/20260523-dashboard-plan-updates` / `docs(standup-prep): snapshot (dashboard-plan, 2026-05-23)`
-   - CI config group → `chore/20260523-ci-config` / `chore(standup-prep): snapshot (ci-config, 2026-05-23)`
-   - Component work → `feature/20260523-stat-card-progress` / `feature(standup-prep): snapshot (stat-card, 2026-05-23)`
+   - Docs group → `docs/20260523-1168-dashboard-plan-updates` / `docs(standup-prep): snapshot (dashboard-plan, 2026-05-23)`
+   - CI config group → `chore/20260523-1170-ci-config` / `chore(standup-prep): snapshot (ci-config, 2026-05-23)`
+   - Component work → `feature/20260523-1172-stat-card-progress` / `feature(standup-prep): snapshot (stat-card, 2026-05-23)`
 
 5. Present the full plan:
 
    > "I will create the following snapshot commits (OSS §2.1 branch names):
    >
-   > - [my-app] docs/20260523-dashboard-plan (3 files: docs/dashboard-components-plan.md, ...)
-   > - [my-app] chore/20260523-ci-config (2 files: ci.yml, vitest.config.ts)
-   > - [my-lib] docs/20260523-roadmap-updates (2 files: docs/roadmap.md, src/styles.css)
+   > - [my-app] docs/20260523-1168-dashboard-plan (3 files: docs/dashboard-components-plan.md, ...)
+   > - [my-app] chore/20260523-1170-ci-config (2 files: ci.yml, vitest.config.ts)
+   > - [my-lib] docs/20260523-1171-roadmap-updates (2 files: docs/roadmap.md, src/styles.css)
    >
    > Proceed with local commits? [y/n/edit]"
 
@@ -102,7 +109,7 @@ For each selected dirty repo:
 
 6. If confirmed (interactive mode) or auto-eligible (auto mode), run:
    ```sh
-   git -C <repo-path> checkout -b <prefix>/YYYYMMDD-<group-slug>
+   git -C <repo-path> checkout -b <branch-name-from-step-4>
    git -C <repo-path> add <files-in-group>
    git -C <repo-path> commit -m "<type>(standup-prep): snapshot (<group>, YYYY-MM-DD)"
    ```
