@@ -52,6 +52,13 @@ Save `$DEFAULT_BRANCH`: use it in place of `main` throughout Phase 0 and Phase 1
 
 Note every commit on the branch. This is the working set for the rest of Phase 0.
 
+### Step 1a: Check the branch name carries its ticket number
+
+The expected name is `<type>/<YYYYMMDD>-<issue>-<slug>`, with `<issue>` prefixed by the tracker's short name when the ticket lives in another repo. Linking the PR to its issue reads the number from here.
+
+- Repo with `scripts/branch-name.mjs`: run `node scripts/branch-name.mjs check <branch>`. If it fails, do not open the PR: show its message and the `git branch -m` command, and rename once the ticket number is known.
+- Any other repo: if the name has no ticket number, warn in one line and carry on.
+
 ### Step 1b: Verify the branch is not stacked on another open PR
 
 The single most common snowball trigger is a branch cut from another branch that is

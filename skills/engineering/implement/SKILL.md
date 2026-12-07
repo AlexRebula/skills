@@ -23,6 +23,10 @@ Run these before writing any code, not after:
 3. **Existing work check**: check whether a branch or open PR already exists for this ticket before starting fresh, to avoid quietly duplicating in-progress work.
 4. **Existing-equivalent check**: search the actual codebase — not just a tracker doc, inventory table, or the ticket's own pre-analysis — for a component or module that might already satisfy this ticket under a different name or location. A ticket's claim that something is "unbuilt" or "distinct from X" is a claim to verify by reading the code, the same way its own Phase 0 classification says to verify against `cleanup-workflow.md`'s decision table rather than trusting the ticket's word for it. Grep for related exports, skim neighboring components in the same layer/category, and check any component whose description sounds similar before writing new code. Trusting a planning document's claims without checking them against the actual current codebase is a recorded failure mode this process exists to prevent, not just for Phase 0 folder structure but for whether the work is needed at all.
 
+### Branch and worktree names
+
+When the work starts from a ticket, name the branch `<type>/<YYYYMMDD>-<issue>-<slug>`, with `<issue>` prefixed by the tracker's short name when the ticket lives in another repo. A worktree folder carries the same string without `<type>/`. Record the ticket on the branch: `git config branch.<name>.description "<ticket URL>"`.
+
 Use /tdd where possible, at pre-agreed seams.
 
 Run typechecking regularly, single test files regularly, and the full test suite once at the end. That final full run is the quality gate run before the push (see "Quality gate" below), not an extra run beside it. In a repo with a `gate:full:status` script, it is `npm run gate:full`, run once before the push so the push skips by stamp. Elsewhere, check what the repo's pre-push hook runs (`.githooks/pre-push`, or the path in `git config core.hooksPath`): if it runs the quality gate, the push is the gate run, so do not also run the gate by hand; if it does not (some hooks only check the branch name), run the gate once by hand, then push.

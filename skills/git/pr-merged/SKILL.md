@@ -95,6 +95,27 @@ Never a regular pull or merge: if it is not a clean fast-forward, stop for that 
 
 ---
 
+## Step 6b: Refresh data that is built from this repo (only where configured)
+
+Some repos feed data held elsewhere (a dashboard, an inventory table) that only changes when a sync script is run. Look for `.post-merge-sync-config.json` at the root of the PR's local checkout (never committed). No file: skip this step silently.
+
+```json
+{
+  "paths": ["docs/component-inventory.md", "src/components/"],
+  "cwd": "/path/to/the/checkout/that/holds/the/scripts",
+  "commands": ["npm run sync-inventory", "npm run sync-component-audit"],
+  "writeArgs": "-- --write"
+}
+```
+
+1. Run only if a merged PR changed a listed path (`gh pr view <N> --repo <owner>/<repo> --json files --jq '.files[].path'`; an entry ending in `/` matches everything under it). Once per repo, after Step 6, however many PRs matched.
+2. Run each command in `cwd` as written. This is the dry run: it must change nothing. Show the row counts.
+3. Ask the owner. Only after a yes, run each command again with `writeArgs` added. No answer means no write.
+
+The scripts read their own keys from the user's environment. Put no key in the config file or in this skill.
+
+---
+
 ## Step 7: Report back
 
 One table, one row per PR, so a batch reads at a glance:
