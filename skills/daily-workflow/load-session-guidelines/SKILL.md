@@ -159,8 +159,8 @@ When there are several related tickets, build them as a batch of about three to 
 - One canary per package per batch, and each consuming app bumps once.
 - One comment per ticket when the batch PR opens: what was done, what is left. No mid-work
   status comments.
-- Something new found mid-batch joins it only if it takes under about an hour; otherwise note it
-  for the next batch and keep going.
+- Something new found mid-batch joins it only if it takes under about an hour; otherwise open a
+  ticket for the next batch and keep going.
 
 ## Done
 
