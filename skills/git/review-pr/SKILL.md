@@ -124,6 +124,14 @@ Flag these immediately before the sub-agents run. Do not wait for sub-agent outp
 
 ---
 
+### 3b. Interface changes with no visual evidence
+
+If the diff changes what a user sees (JSX or templates in `.tsx`, `.jsx`, `.vue` or `.html`; styling in `.styles.ts`, CSS or SCSS), look for a screenshot or a visual comparison: in the PR description (PR mode), or in the PR description if the branch already has a PR, else in what the caller supplied (branch mode). When there is none, add one `suggestion` finding, never blocking:
+
+> UI change with no screenshot or visual comparison. A diff-only review cannot verify that it renders correctly.
+
+---
+
 ### 4. Find the spec
 
 Look in this order:
