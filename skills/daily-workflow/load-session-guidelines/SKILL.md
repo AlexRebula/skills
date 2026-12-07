@@ -2,15 +2,15 @@
 name: load-session-guidelines
 description: >
   Load all session guidelines in one go: Karpathy coding rules, OSS quality
-  standards (public + private), PR conventions, and the commit/push approval
-  gate. Run at the start of every session before any user task. Designed to
+  standards (public + private), PR conventions, and the review and approval
+  rules. Run at the start of every session before any user task. Designed to
   be minimal: no full file ingestion, only inline rules and access checks.
 disable-model-invocation: true
 ---
 
 # Load Session Guidelines
 
-Runs eight steps in sequence. Keep each step minimal.
+Runs nine steps in sequence. Keep each step minimal.
 
 ## Step 1: Karpathy guidelines
 
@@ -67,17 +67,19 @@ Apply these rules to all PRs in this session. Do not load any file: these are ca
 
 Never push directly to `main`: every change goes through a branch and PR.
 
-## Step 4: Commit and push approval (always active)
+## Step 4: The pull request is the review (always active)
 
-Before running any `git commit`, `git add`, or `git checkout -b`, or any `git push`, in any repo:
+On a branch, commit and push without asking for approval of each commit, then open the PR with
+`/create-pr`. The owner reviews the diff there and merges. Say in the PR what was not verified.
 
-1. Show the user the exact files and diff that will be committed or pushed.
-2. Wait for explicit approval ("y", "go ahead", "looks good").
-3. Only then proceed.
+Still ask first, every time, before:
 
-This applies to every repo touched in a session, not just the one the session started in.
-There are no exceptions for "trivial" or "obvious" changes. Approval for one action (a commit,
-say) does not carry over to a later, different action (a push, a merge). Ask again for each one.
+- creating a new branch (the owner OKs the name; approving the work that needs it counts);
+- applying a migration to a live database;
+- publishing a canary or release, or deploying;
+- deleting a remote branch.
+
+Never commit to `main` and never merge. Where a repo's own instructions are stricter, they win.
 
 ## Step 5: Reporting conventions (always active)
 
@@ -142,6 +144,21 @@ Run the full gate only when the owner asks for it, or when the repo has no smart
 **Never run a gate twice for the same tree.** In a repo whose pre-push hook runs the gate, each push costs a run. Read the hook before relying on it: some only check the branch name, and there the gate runs only when you run it. While working, run only the tests of the folders you changed and the typecheck; commit as often as you like; push when the work is finished, not after each step. When the work is split into batches, push once per batch.
 
 **Why:** the full gate rebuilds everything and can take many minutes. The smart gate is the one that decides whether a push and a PR pass, so running the full gate beyond the once-per-PR run adds waiting without adding safety.
+
+## Step 9: Work in batches (always active)
+
+When there are several related tickets, build them as a batch of about three to five:
+
+- One branch and one PR per repo per batch, listing the tickets it covers (`Refs #N`;
+  `/pr-merged` closes them).
+- Ask all product and data questions in one round at the start. Engineering choices are yours;
+  list them in the PR. Live data, deletions and anything visitors see stay the owner's calls.
+- Run `/review-pr --branch` once, after every ticket in the batch is built.
+- One canary per package per batch, and each consuming app bumps once.
+- One comment per ticket when the batch PR opens: what was done, what is left. No mid-work
+  status comments.
+- Something new found mid-batch joins it only if it takes under about an hour; otherwise note it
+  for the next batch and keep going.
 
 ## Done
 

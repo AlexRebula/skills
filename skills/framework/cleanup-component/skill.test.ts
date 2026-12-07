@@ -395,4 +395,21 @@ describe('cleanup-component', () => {
     expect(SKILL).toMatch(/own \*extra\* checks beyond the LittleBranches-wide conventions/i);
     expect(SKILL).toMatch(/never the other way around/i);
   });
+
+  it('requires stories for every component folder, whatever its role', () => {
+    expect(SKILL).toMatch(/§5\.5 requires\s+them for every shipped component folder/);
+    expect(SKILL).not.toMatch(/does not get `roadmap\.md` or `\.stories\.tsx`/);
+  });
+
+  it('checks Storybook coverage independently of the two axes, only where Storybook is used', () => {
+    expect(SKILL).toContain('.storybook/');
+    expect(SKILL).toContain('@storybook/');
+    expect(SKILL).toMatch(/skip this step silently/);
+    expect(SKILL).toMatch(/whatever steps 2 and 3 found/);
+    expect(SKILL).toMatch(/§8\.3/);
+    expect(SKILL).toMatch(/fix existing violations/);
+    expect(SKILL).toMatch(/no cap/);
+    expect(SKILL).toMatch(/own convention, not yet in the standards docs/);
+    expect(SKILL).toMatch(/again with `--storybook`/);
+  });
 });

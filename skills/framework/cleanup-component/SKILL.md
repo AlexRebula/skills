@@ -194,7 +194,7 @@ Contract / §15.3 Component Refactor Conventions / §16 Component Configuration 
   alongside the setup-requirement one above, not instead of it) and leave only a 1–2 line
   pointer comment behind in the source. This is also separate from, and does not override,
   the standalone-vs-sub-component gate below for the *full* scaffolding suite (README +
-  roadmap + stories): a one-off, single-caller component still doesn't need that full
+  roadmap): a one-off, single-caller component still doesn't need that full
   suite, but it still doesn't get to carry a multi-paragraph history lecture inline
   either.
 - **Demo, list, heading/caption copy, or any other content data hardcoded directly in the
@@ -244,8 +244,9 @@ both checks must always run, independently, every time:
   fixes here would have been a no-op; skipping the structural check would have missed the
   actual problem entirely.
 
-If neither check finds a violation, the target is already compliant: report that and stop
-without changing anything.
+If neither check finds a violation, the target needs no structural or naming/decomposition
+change: skip steps 3 and 4 and go to step 5. It is only "already compliant" if step 5 finds
+nothing either.
 
 ### 3. Apply only the diagnosed fixes, including the test coverage each one requires
 
@@ -320,15 +321,16 @@ covers this exact case, do the move yourself:
    don't rely on the type checker alone to surface every call site, since a JS-only consumer
    or a dynamic import won't fail typecheck).
 
-**Whether to also add the full `README.md` + `roadmap.md` + `.stories.tsx` scaffolding
-suite**: use §5.6's own standalone-vs-sub-component test, not a blanket rule. These three
-exist to document and preview a *reusable, published* component for other consumers — add
+**Whether to also add the full `README.md` + `roadmap.md` scaffolding
+suite**: use §5.6's own standalone-vs-sub-component test, not a blanket rule. These two
+exist to document a *reusable, published* component for other consumers: add
 the full suite only when §5.6's signals say this target is standalone (exported from a
 public barrel, listed in a component inventory/tracking doc). A component with exactly one
 caller inside one application gets the folder, `types.ts`, barrel, and tests above, and
-does not get `roadmap.md` or `.stories.tsx`; treating every folder-per-component move as if
+does not get `roadmap.md`; treating every folder-per-component move as if
 it were scaffolding a new library component adds ceremony the target never asked for and
-this skill has no standing to impose. This is unrelated to, and doesn't excuse, the
+this skill has no standing to impose. Stories are not part of this choice: §5.5 requires
+them for every shipped component folder, whatever its role (see step 5). This is unrelated to, and doesn't excuse, the
 narrower README-for-rationale rule above: even a one-off, single-caller component still
 gets a plain `README.md` the moment it's carrying a long rationale block worth extracting —
 that's a documentation-hygiene fix, not scaffolding ceremony.
@@ -338,6 +340,24 @@ that's a documentation-hygiene fix, not scaffolding ceremony.
 Confirm nothing broke: run whatever this target repo's own quality gate script is, in its smart
 (affected-only) mode when it has one (e.g. `npm run check:verify:smart`; check `package.json`).
 Run the full gate only when the owner asks. Fix anything it flags before finishing.
+
+### 5. Check Storybook coverage
+
+This step is this skill's own convention, not yet in the standards docs. It runs on every
+target, whatever steps 2 and 3 found.
+
+**Does the repo use Storybook?** Look for a `.storybook/` folder at the repo root, then for
+any `@storybook/` package in the root `package.json`. With neither, skip this step silently.
+
+With Storybook, bring the target's stories up to AGENTS.md §5.5 and §8.3 (read those
+sections): create the missing `<name>.stories.tsx`, add the `Default` story and one per
+significant variant, and fix existing violations (a title that does not mirror the folder
+path, a name that repeats the component name, real personal data). Demo content past a
+trivial value goes to a data module (§8.4, §15.3). Fix every gap in this pass, including
+ones that were there before: no cap.
+
+If this step wrote or changed a story, run the repo's quality gate again with `--storybook`
+opted in, so a broken story is caught now.
 
 ---
 
