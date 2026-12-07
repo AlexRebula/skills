@@ -18,7 +18,7 @@ Six points in this workflow are opinionated. They are called out inline with **‚
 | --- | --- | --- |
 | 1 | Branch prefixes: `feature/`, `fix/`, `chore/`, `refactor/`, `docs/` | Add or remove prefixes to match your conventions |
 | 2 | Quality gate command: the repo's smart (affected-only) gate when it has one, for example `npm run check:verify:smart`; otherwise `npm run check:verify` | Replace with any command that exits 0 on pass |
-| 3 | Green-light gate: wait for explicit user approval before creating the PR | Pass `auto-approve` argument to skip the gate |
+| 3 | The PR is opened as soon as the work is ready: the PR is where the owner reviews | Pass `ask-first` to wait for approval before creating it |
 | 4 | PR description uses `.github/pull_request_template.md` if present; falls back to a conventional set of sections | Provide your own template or skip the fallback |
 | 5 | PR title format: `<type>(<scope>): <short description>` (conventional commits) | Replace with your team's format |
 | 6 | Base branch: `main` (detected; falls back to `main` if detection fails) | Pass a different base branch name if needed |
@@ -30,7 +30,8 @@ Six points in this workflow are opinionated. They are called out inline with **‚
 `/create-pr <branch>`: branch to create the PR for. Required. Ask if omitted.  
 `/create-pr <branch> skip-hygiene`: skip Phase 0 (use when hygiene was already done in this session).  
 `/create-pr <branch> request-review`: trigger a review bot after PR creation.  
-`/create-pr <branch> auto-approve`: skip the green-light gate in Phase 1 Step 4 and create the PR immediately.  
+`/create-pr <branch> ask-first`: wait for explicit approval in Phase 1 Step 4 before creating the PR.  
+`/create-pr <branch> auto-approve`: accepted for older callers; creating without waiting is now the default.  
 `/create-pr <branch> draft`: create the PR as a draft (adds `--draft` to Step 6's `gh pr create`) rather than ready-for-review. Used by `/wip-sweep`'s T4, which passes this by default ‚Äî a WIP-sweep PR must not open ready-for-review unless the caller asked for `ready` (in which case `/wip-sweep` simply omits `draft`).  
 `/create-pr <branch> <owner>/<repo>`: if the repo cannot be inferred from context.
 
@@ -161,11 +162,11 @@ If it exits 1, run `npm run gate:full` first (it runs the full gate and records 
 DEFAULT_BRANCH=$(gh repo view --json defaultBranchRef --jq '.defaultBranchRef.name' 2>/dev/null || echo 'main')
 ```
 
-### Step 4: Wait for the green light
+### Step 4: Open it without waiting
 
-> **‚öôÔ∏è Configurable (green light gate):** By default this skill waits for an explicit instruction before creating the PR ("go ahead", "create it", "open it"). This prevents accidental PR creation mid-task. If you prefer immediate creation without the gate, pass `auto-approve` as an argument.
-
-Do not proceed to Step 5 until the user explicitly approves PR creation.
+The PR is the review, so do not ask for approval before creating it. Wait only when `ask-first`
+was passed, the user said not to open it yet, or the repo's own instructions require approval.
+Do not create one while the work on the branch is still unfinished.
 
 ### Step 4b: Skills sync check (automatic)
 

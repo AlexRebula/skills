@@ -412,4 +412,10 @@ describe('cleanup-component', () => {
     expect(SKILL).toMatch(/own convention, not yet in the standards docs/);
     expect(SKILL).toMatch(/again with `--storybook`/);
   });
+
+  it('cites the standards for the stories bar, not a sibling skill', () => {
+    const step = SKILL.slice(SKILL.indexOf('### 5. Check Storybook coverage'), SKILL.indexOf('## Out of scope'));
+    expect(step).toContain('§5.5');
+    expect(step).not.toContain('create-giselle-component');
+  });
 });

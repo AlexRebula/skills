@@ -75,7 +75,7 @@ On a branch, commit and push without asking for approval of each commit, then op
 Still ask first, every time, before:
 
 - creating a new branch (the owner OKs the name; approving the work that needs it counts);
-- applying a migration to a live database;
+- applying a migration to a live database (run it as a dry run first and show the result);
 - publishing a canary or release, or deploying;
 - deleting a remote branch.
 
@@ -153,7 +153,9 @@ When there are several related tickets, build them as a batch of about three to 
   `/pr-merged` closes them).
 - Ask all product and data questions in one round at the start. Engineering choices are yours;
   list them in the PR. Live data, deletions and anything visitors see stay the owner's calls.
-- Run `/review-pr --branch` once, after every ticket in the batch is built.
+- Check each ticket against the code as part of building it, not in a separate audit round.
+- Run `/review-pr --branch` once, after every ticket in the batch is built, and fix its blocking
+  findings before opening the PR.
 - One canary per package per batch, and each consuming app bumps once.
 - One comment per ticket when the batch PR opens: what was done, what is left. No mid-work
   status comments.
