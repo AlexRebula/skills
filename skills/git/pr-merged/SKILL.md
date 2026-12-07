@@ -116,6 +116,18 @@ The scripts read their own keys from the user's environment. Put no key in the c
 
 ---
 
+## Step 6c: A printed refresh reminder is not a reason to ask
+
+Updating the base branch can run a hook that prints a command for refreshing data other projects built from this repo (a skills repo prints `npm run notify-consumers`). That refresh costs the owner a pull request in each of those projects, so offer it only when a merged PR **added, renamed or removed** something the data lists. For a skills repo that is a skill:
+
+```sh
+git -C <repo> diff --name-status --diff-filter=ADR <sha-before-step-6>..HEAD -- '*SKILL.md'
+```
+
+No output: say nothing about the refresh, ask no question and offer no button; the next refresh picks the change up. Output: name the skills and offer the refresh once, saying what it will open. An owner who asks for a refresh gets one either way. This does not change Step 6b, which follows its own config file.
+
+---
+
 ## Step 7: Report back
 
 One table, one row per PR, so a batch reads at a glance:
