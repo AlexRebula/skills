@@ -121,7 +121,7 @@ git push --force-with-lease origin <branch>
 
 **The same tree is never gated twice.** A gate run costs minutes. Decide which case you are in, in this order, and do only what that case says (Steps 1 and 2, the branch checks, always run):
 
-1. **The repo's `package.json` has a `gate:full:status` script.** Run `npm run gate:full:status`. If it exits 0 for HEAD, the gate is done: skip the command below and Step 3b's run. If it exits 1, do not run the smart command below: go straight to Step 3b and run `gate:full` once (a full pass also covers the smart gate).
+1. **The repo's `package.json` has a `gate:full:status` script.** Run `npm run gate:full:status`. If it exits 0 for HEAD, the gate is done: skip the command below and Step 3b's run. If it exits 1, do not run the smart command below as well: a full pass covers it, so that would gate the same tree twice. Go to Step 3b and run `gate:full` once. Before you start it, do not use it to find out what is wrong: run the individual checks your changes can trip, which take seconds (the checks of the files you changed, the docs and stories check, the scaffold test), and fix what they report. The full gate takes minutes and stops at the first failing check, so each problem it finds first costs another full run.
 2. **No `gate:full:status` script, and the pre-push hook already ran its gate and passed for this exact HEAD earlier in this session.** The gate is done: skip the command below and quote the hook's output in the report.
 3. **Otherwise**, run the gate command below once.
 
@@ -150,7 +150,7 @@ npm run gate:full:status   # exit 0 + "full gate: PASSED for tree <hash>"; exit 
 
 If it exits 1, run `npm run gate:full` first (it runs the full gate and records the stamp; it takes minutes, so run it in the background) and re-check. Do not open the PR until `gate:full:status` exits 0. Keep the short tree hash from its output for the checklist. A commit made after the stamp, while the PR is not open yet (even a review fix), needs a new full run. **Once the PR is open, no commit does**: not a conflict resolution, not a merge from the base branch, not a review fix. Commit and push, and let the pre-push hook gate it; run the full gate again only when the owner asks. Repos without `gate:full:status` skip this step. If the repo has no commits to stamp or the tree is dirty, commit first.
 
-**Cheapest order: full gate before the push.** A full pass also records the stamp the pre-push hook checks, so running `npm run gate:full` before the branch's first push makes the push skip its gate, and Step 3 skips too: the PR costs one gate run, not two or three. When the branch is not pushed yet, run `gate:full` first (this is Step 3 case 1), then push, then go on to Phase 1.
+**Cheapest order: the quick individual checks, then the full gate once, before the push.** A full pass also records the stamp the pre-push hook checks, so running `npm run gate:full` before the branch's first push makes the push skip its gate, and Step 3 skips too: the PR costs one full run, not two or three. If the full gate fails, fix everything its output names, re-run only the failed checks by themselves, and start `gate:full` again once, not after each fix. When the branch is not pushed yet, run `gate:full` first (this is Step 3 case 1), then push, then go on to Phase 1.
 
 ---
 
