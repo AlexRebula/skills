@@ -67,7 +67,7 @@ Do not proactively load the full file.
 - **§2.1: Allowed branch prefixes:** `feature/`, `fix/`, `chore/`, `docs/`, `data/`, `refactor/`, `test/`, `style/`. No other prefixes are valid. `wip/` is explicitly prohibited.
 - **§2.2: Conventional Commits:** `<type>(<scope>): <description>`, subject ≤ 72 chars, imperative mood.
 - **§1.2: Branch owner approval required** before creating any new branch.
-- **§3.3: Do NOT run the quality gate** proactively. The pre-push hook enforces it at push time.
+- **§3.3: Do not run the quality gate by hand** during normal work: run the typecheck, the changed folders' tests and the repo's listed quick checks, then push (the hook runs the smart gate). Exception: a repo with `gate:full:status` gets one `npm run gate:full` per PR, before the first push, and not the smart gate as well. Never gate the same tree twice.
 
 ## health: Print session health check
 
