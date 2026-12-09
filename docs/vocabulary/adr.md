@@ -1,3 +1,8 @@
+---
+title: "ADR"
+description: "Architecture decision record: a short, numbered note of one decision, its context and the reason. Written once, never edited."
+---
+
 ## What it means
 
 **ADR** stands for **architecture decision record**: a short, numbered note that records one decision, meaning its context, the choice and the reason, in one to three sentences. It's written once and never edited; if the decision changes later, a new ADR replaces it.

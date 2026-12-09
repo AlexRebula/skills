@@ -1,3 +1,8 @@
+---
+title: "Flow"
+description: "A composed sequence of skills, run in a stated order, with gates and human decision points along the way."
+---
+
 ## What it means
 
 A composed sequence of [skills](skill.md), run in a stated order, with gates and human decision points along the way. A flow is what you get when several skills are chained on purpose — it is not a second copy of the skill folders, just a path drawn through them.

@@ -1,4 +1,5 @@
-import React, { type ReactNode } from 'react';
+import React, { Fragment, type ReactNode } from 'react';
+import { VocabularyLink } from '../vocabulary-link';
 import type { InlineMarkdownProps } from './types';
 
 /**
@@ -41,16 +42,13 @@ export function InlineMarkdown({ text }: InlineMarkdownProps): ReactNode {
     if (code !== undefined) {
       nodes.push(<code key={key++}>{code}</code>);
     } else if (linkText !== undefined) {
+      const link = (
+        <VocabularyLink href={linkHref}>
+          <a href={linkHref}>{linkText}</a>
+        </VocabularyLink>
+      );
       nodes.push(
-        boldMarker ? (
-          <strong key={key++}>
-            <a href={linkHref}>{linkText}</a>
-          </strong>
-        ) : (
-          <a key={key++} href={linkHref}>
-            {linkText}
-          </a>
-        )
+        boldMarker ? <strong key={key++}>{link}</strong> : <Fragment key={key++}>{link}</Fragment>
       );
     } else if (bold !== undefined) {
       nodes.push(<strong key={key++}>{bold}</strong>);

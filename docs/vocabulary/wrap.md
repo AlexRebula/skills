@@ -1,3 +1,8 @@
+---
+title: "Wrap"
+description: "The permanent record a session leaves behind: a numbered, searchable entry in the session index, written when the session ends."
+---
+
 ## What it means
 
 The permanent record a session leaves behind: a numbered, searchable entry in the session index, written when a session ends rather than mid-task. Unlike a [handoff](handoff.md), it is not built to travel anywhere — it stays put, as a durable log of what happened.

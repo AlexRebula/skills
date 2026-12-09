@@ -1,3 +1,8 @@
+---
+title: "Bootstrap"
+description: "Whatever loads before the real work starts: the files and skills that answer \"who are we, and what state are we walking into?\""
+---
+
 ## What it means
 
 Whatever loads before any of the real work starts: the files and skills that answer "who are we, and what state are we walking into?" Bootstrap is onboarding, not orchestration — it is not a [flow](flow.md), and it is not a [harness](harness.md).

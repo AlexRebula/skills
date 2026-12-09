@@ -1,3 +1,8 @@
+---
+title: "Handoff"
+description: "A mid-task packet for a different agent, harness or person to pick work up from. It is temporary, unlike a wrap."
+---
+
 ## What it means
 
 A mid-task packet for a different agent, harness, or person to pick work up from: one file, written to a temporary location rather than into the workspace, carrying only what's in flight and what's next. It is deliberately ephemeral — not the same thing as a [wrap](wrap.md).
