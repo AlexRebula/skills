@@ -1,4 +1,4 @@
-import type { FeatureFlowHighlightCard, FeatureFlowItem } from '@littlebranches/giselle-mui';
+import type { FeatureFlowHighlightCard, FeatureFlowItem } from '@littlebranches/giselle-mui/section';
 import type { ProvenanceMap } from '../../data/provenance.types';
 
 /** "category/name" -> that skill's own "## What it does" paragraphs (scripts/generate-skill-summaries.ts). */

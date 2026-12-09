@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { FlowSkillAccordionList } from './flow-skill-accordion-list';
-import type { FeatureFlowItem } from '@littlebranches/giselle-mui';
+import type { FeatureFlowItem } from '@littlebranches/giselle-mui/section';
 import type { ProvenanceMap } from '../../data/provenance.types';
 
 const ITEM: FeatureFlowItem = {

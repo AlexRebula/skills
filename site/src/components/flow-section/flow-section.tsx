@@ -1,5 +1,5 @@
 import React, { type ReactNode } from 'react';
-import { FeatureFlowSection } from '@littlebranches/giselle-mui';
+import { FeatureFlowSection } from '@littlebranches/giselle-mui/section';
 import { FlowStageHoverPanel } from '../flow-stage-hover-panel';
 import { FlowSkillAccordionList } from '../flow-skill-accordion-list';
 import { FLOW_SECTION_TITLE } from '../../data/index-page-copy';

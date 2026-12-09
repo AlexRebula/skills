@@ -1,7 +1,8 @@
 import React from 'react';
 import { describe, expect, it, beforeAll, afterAll } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { GiselleThemeProvider, type FeatureFlowItem } from '@littlebranches/giselle-mui';
+import { GiselleThemeProvider } from '@littlebranches/giselle-mui';
+import type { FeatureFlowItem } from '@littlebranches/giselle-mui/section';
 import { FlowSection } from './flow-section';
 import { FLOW_SECTION_TITLE } from '../../data/index-page-copy';
 

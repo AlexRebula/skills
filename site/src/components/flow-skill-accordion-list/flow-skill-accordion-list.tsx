@@ -1,5 +1,6 @@
 import React, { useState, type ReactNode } from 'react';
-import { Accordion, type FeatureFlowHighlightCard } from '@littlebranches/giselle-mui';
+import { Accordion } from '@littlebranches/giselle-mui';
+import type { FeatureFlowHighlightCard } from '@littlebranches/giselle-mui/section';
 import Link from '@docusaurus/Link';
 import { InlineMarkdown } from '../inline-markdown';
 import { ProvenanceIcon } from '../provenance-icon';
