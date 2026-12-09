@@ -82,9 +82,10 @@ gh pr edit <N> --repo <owner>/<repo> --body "$(printf '%s\n\nRefs #%s' "$CURRENT
 ```
 
 If the PR body already has a closing keyword (`Closes|Fixes|Resolves #<issue-number>`), read the
-issue's checklist first. When any acceptance box is unticked, or one names a check only a person can
-make (a browser check, a deploy check, an owner's sign-off), rewrite that keyword to `Refs` before the
-PR merges. Otherwise leave it, because the PR finishes the issue.
+issue's checklist first. When any acceptance box is unticked, or one names a check that can only be
+made after the merge (a browser check on the deployed site, a deploy check), rewrite that keyword to
+`Refs` before the PR merges, so the issue stays open until the agent has made that check and ticked the
+box. Otherwise leave it, because the PR finishes the issue.
 
 **Why never `Closes` by default:** a closing keyword closes the issue the moment the PR merges,
 before anyone has compared the issue's acceptance criteria with what shipped. `Refs` still puts the

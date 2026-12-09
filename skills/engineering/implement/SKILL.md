@@ -33,11 +33,15 @@ Run typechecking regularly, single test files regularly, and the full test suite
 
 **A ticket with several tasks (a batch) is one branch, one push.** Commit after each task, but do not push between tasks: every push runs the pre-push gate. Push once, when every task is done and the independent-review gate below has passed, so review fixes land before the gate runs.
 
-## Visual verification is never agent-performed
+## You make every check, including visual ones
 
-If a ticket's acceptance criteria include a visual check against a reference — screenshots, "renders/behaves identically to X," side-by-side comparison, "looks right" — that check belongs to the human, always. Never open a browser, take a screenshot, or judge visual/rendered fidelity yourself for this purpose, even when browser tooling is available to you. This was tried directly and found unreliable and slower than the human doing it themselves (recorded 2026-09-07, during a `ServicesThemeDemo` implementation session).
+The owner does not tick checklist items. Every acceptance criterion is yours to check and tick, including one worded for a person ("verified by the repo owner", "looks right", "renders identically to X", a side-by-side comparison):
 
-Implement everything mechanically verifiable (types, lint, tests, build) to completion. Then stop and hand off explicitly: tell the user what to look at and where (a dev-preview route, a Storybook story, a running dev server). Do not mark the ticket done, check off its visual-verification criterion, or claim success on it until the human confirms — a ticket cannot close on that criterion without their explicit sign-off.
+- **Check it, then tick it.** Implement everything mechanically verifiable (types, lint, tests, build) to completion. For a visual criterion, open the result in a browser (a dev-preview route, a Storybook story, a running dev server, or the live site), look at it against the reference, and take a screenshot as evidence. Tick each item the evidence supports, and say in plain words what you checked: what you saw in the browser, the test or command you ran, or the line in the diff.
+- **Name what you could not check.** When a part sits behind a sign-in, ask the owner once to sign in in the browser, then carry on (never type a password yourself). If they don't, or a check cannot be made for another reason, leave that item unticked and say which part was not checked and why. Never leave an item unticked silently, and never hand the owner an item to tick.
+- **Close the ticket** when every item is ticked, with a short comment saying what was checked and what was not.
+
+You still never merge, deploy, publish a release or change a live database on your own: ask the owner first.
 
 ## Quality gate
 
