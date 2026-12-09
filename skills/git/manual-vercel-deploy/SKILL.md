@@ -89,6 +89,27 @@ Vercel stores Production and Preview values as `sensitive` by default: once set,
 
 ---
 
+## Deploy and migration order
+
+Run this before any deploy that ships with a data migration: a schema change, a backfill, a field renamed or reshaped. Between "deploy the code" and "apply the migration" the live site runs one version of the code against one shape of the data, so pick the order from evidence about that window, never from the order that worked last time. A fixed rule ("always deploy first") is right only while its one question happens to answer yes.
+
+Answer both questions on the **real read path**: a page rendered through the same reader production uses, its framework's or library's validation included, never a converter or helper tested on its own (a converter that never runs because validation refuses the data first proves nothing):
+
+1. **Old code, new data:** can the code that is live now read the data after the migration?
+2. **New code, old data:** can the code you are about to deploy read the data before the migration?
+
+Pick the order the answers allow:
+
+| Old code reads new data | New code reads old data | Order |
+| --- | --- | --- |
+| yes | yes or no | Migrate first, then deploy. |
+| no | yes | Deploy first, then migrate. |
+| no | no | No safe order. Make the new code read both shapes for one release (deploy, migrate, then drop the old shape in a later release), or agree a planned, announced gap with the owner. |
+
+Done when both answers are written down, each with the test or rendered page that shows it, and the chosen order is stated to the owner when you ask for the deploy yes. Applying a migration to a live database needs the owner's yes, the same as a production deploy. Check the live site straight after each of the two steps, not only after the last.
+
+---
+
 ## Deploying
 
 ```sh
