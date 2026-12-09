@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { FlowStageHoverPanel } from './flow-stage-hover-panel';
-import type { FeatureFlowItem } from '@littlebranches/giselle-mui';
+import type { FeatureFlowItem } from '@littlebranches/giselle-mui/section';
 import type { ProvenanceMap } from '../../data/provenance.types';
 import { FLOW_STAGE_ORDER_NOTE } from '../../data/index-page-copy';
 

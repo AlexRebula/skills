@@ -14,6 +14,7 @@ src/data/skill-summaries.json
 src/data/skill-when-to-use.json
 src/data/skill-taglines.json
 src/data/skill-outcomes.json
+src/data/glossary.json
 
 # yalc local package registry — commit .yalc so Vercel can install from it
 !.yalc/

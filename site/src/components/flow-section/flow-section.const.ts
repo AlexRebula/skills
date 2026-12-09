@@ -1,4 +1,4 @@
-import type { FeatureFlowGridSize, FeatureFlowSectionProps } from '@littlebranches/giselle-mui';
+import type { FeatureFlowGridSize, FeatureFlowSectionProps } from '@littlebranches/giselle-mui/section';
 
 // The right panel carries real, variable-length content here (a per-skill
 // list), not a single image - it needs more room than the default 7/5 split

@@ -16,7 +16,7 @@ describe('SKILL_ICON_NAMES', () => {
   });
 
   it('names only real skills, never another docs page with the same name', () => {
-    // docs/vocabulary/handoff.md is a term, not the daily-workflow/handoff skill
+    // docs/glossary/handoff.md is a term, not the daily-workflow/handoff skill
     expect(Object.keys(SKILL_ICON_NAMES).filter((key) => !SKILLS.includes(key))).toEqual([]);
   });
 

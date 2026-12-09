@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { InlineMarkdown } from './inline-markdown';
 
 describe('InlineMarkdown', () => {
@@ -45,5 +46,26 @@ describe('InlineMarkdown', () => {
     expect(container.querySelector('code')).toHaveTextContent('code');
     expect(container.querySelector('a')).toHaveTextContent('link');
     expect(container.querySelector('strong')).toHaveTextContent('bold');
+  });
+
+  it("shows a word's definition tooltip on a link to its glossary page", async () => {
+    render(<InlineMarkdown text="Each folder is one [skill](/glossary/skill)." />);
+
+    await userEvent.hover(screen.getByRole('link', { name: 'skill' }));
+
+    const tooltip = await screen.findByRole('tooltip');
+    expect(tooltip).toHaveTextContent('Skill');
+    expect(screen.getByRole('link', { name: 'Read definition' })).toHaveAttribute(
+      'href',
+      '/glossary/skill'
+    );
+  });
+
+  it('shows no tooltip on any other link', async () => {
+    render(<InlineMarkdown text="See [the docs](https://example.com/docs)." />);
+
+    await userEvent.hover(screen.getByRole('link', { name: 'the docs' }));
+
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 });

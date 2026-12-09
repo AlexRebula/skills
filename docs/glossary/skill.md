@@ -1,3 +1,8 @@
+---
+title: "Skill"
+description: "One packaged procedure: a SKILL.md, plus any scripts or reference files it ships with, that teaches the agent how to do one task."
+---
+
 ## What it means
 
 One packaged procedure: a `SKILL.md`, plus whatever optional scripts or reference files it ships with. It teaches the agent *how* to do one task, and either loads automatically when the task fits (model-invoked) or waits for a human to type its name (user-invoked).

@@ -1,4 +1,4 @@
-import type { FeatureFlowItem } from '@littlebranches/giselle-mui';
+import type { FeatureFlowItem } from '@littlebranches/giselle-mui/section';
 import type { ProvenanceMap } from '../../data/provenance.types';
 
 export interface FlowStageHoverPanelProps {

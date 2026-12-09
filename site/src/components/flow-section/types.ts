@@ -1,4 +1,4 @@
-import type { FeatureFlowItem } from '@littlebranches/giselle-mui';
+import type { FeatureFlowItem } from '@littlebranches/giselle-mui/section';
 
 export interface FlowSectionProps {
   /** The flow-stage items to render — see `buildFeatureFlowItems` in `data/feature-flow-sections.ts`. */

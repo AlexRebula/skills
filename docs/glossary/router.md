@@ -1,3 +1,8 @@
+---
+title: "Router"
+description: "One user-invoked skill that names all the other skills and when to reach for each, so a human has one thing to remember."
+---
+
 ## What it means
 
 One user-invoked skill that names all the other skills and when to reach for each, so a human has one thing to remember instead of many. A router can only point at other skills, never fire them itself: naming is all it does.

@@ -1,5 +1,5 @@
 import '../data/register-solar-icons';
-import type { FeatureFlowHighlightCard, FeatureFlowItem } from '@littlebranches/giselle-mui';
+import type { FeatureFlowHighlightCard, FeatureFlowItem } from '@littlebranches/giselle-mui/section';
 import type { FlowSkill, FlowStageSection } from './flow-sections.types';
 
 /**

@@ -1,3 +1,8 @@
+---
+title: "Harness"
+description: "The runtime around a model: the loop, the tools, isolation and process supervision. This pack installs into one; it does not ship one."
+---
+
 ## What it means
 
 The runtime around a model: the loop, the tools, isolation, process supervision, and anything that can advance or block work even if the model does not feel like cooperating. A harness is the thing this pack installs *into* — it is not something this pack ships itself.

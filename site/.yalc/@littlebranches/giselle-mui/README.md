@@ -3,7 +3,7 @@
 `@littlebranches/giselle-mui` — small, focused MUI wrapper components that encode non-obvious design and
 accessibility decisions — so consumers don't have to rediscover them.
 
-Built on `@mui/material` v7 (CSS variables mode). TypeScript-first. MIT licensed.
+Built on `@mui/material` v9 (CSS variables mode). MUI 7 is no longer supported. TypeScript-first. MIT licensed.
 
 > **License independence:** This library is **MIT licensed**. All peer dependencies are open-source: `@mui/material`, `@mui/lab`, `@iconify/react` (Apache 2.0), `framer-motion` (MIT), and optionally `apexcharts` / `react-apexcharts` (MIT). No code has been copied or derived from any proprietary theme. Every component is an original work. See [LICENSE](./LICENSE).
 
@@ -28,20 +28,20 @@ to the consumer — accessibility patterns, CSS variables mode conventions, icon
 discipline, and composable data shapes. The table below names the specific decision each
 component encodes and why packaging it once is worth it.
 
-| Component / utility                   | Decision left to the consumer by MUI                                                                                                                                                                         | What this library decides for you                                                                                                                                      |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SelectableCard`                      | `<Paper onClick={...}>` is not keyboard accessible — `Tab` will not focus it and `Enter`/`Space` will not trigger it                                                                                         | `ButtonBase` as the root element — keyboard and pointer are identical, zero consumer code required                                                                     |
-| `Accordion`                           | Adding a checkbox to the heading creates `<button><button>` — invalid HTML and an ARIA violation. The common workaround is `pointer-events: none` hacks that break keyboard                                  | `CheckIconButton` is a fully independent interactive element; expand/collapse and done-toggle never share a trigger                                                    |
-| `channelAlpha`                        | In MUI v7 CSS variables mode `theme.palette.primary.main` does not respond to the active color scheme. The correct `rgba(var(--channel) / alpha)` pattern is underdocumented and easy to get wrong           | One function, correct in light AND dark mode, works wherever `theme.vars.palette.*Channel` is available                                                                |
-| `GiselleIcon` + `createIconRegistrar` | `@iconify/react` silently fetches from `api.iconify.design` when an icon string is not pre-registered — a production CDN dependency and a render flash                                                       | Pre-registration is enforced at test time; a missing icon is a test failure, not a runtime surprise                                                                    |
-| `TimelineTwoColumn`                   | MUI Lab has a basic `Timeline`. Nothing provides alternating columns, phase cards, milestone badges, expandable rows, or a `done` state API                                                                  | Full feature set, accessible eye-button interactions (WCAG 2.2 AA compliant where used), column-side invariants regression-tested, single `TimelinePhase[]` data shape |
-| `TimelineCompact`                     | The two-column layout does not fit mobile widths. The usual fix is a separate data shape or complex responsive logic in the data layer                                                                       | Same `TimelinePhase[]` data shape — swap `TimelineTwoColumn` for `TimelineCompact` at `xs`/`sm`, one line of code, no data changes                                     |
-| Root MUI wrappers (`sx` spread)       | Most third-party MUI wrappers accept `sx` as a single value. Passing an array silently drops every entry after the first — which is the MUI-recommended way to extend styles                                 | Components that expose root MUI styling props spread `sx` correctly: `sx={[base, ...(Array.isArray(sx) ? sx : [sx])]}`                                                 |
-| `/charts`, `/motion` subpaths         | A library that bundles ApexCharts or framer-motion forces those dependencies on every consumer, even those who use neither                                                                                   | Separate tsup entries — `@littlebranches/giselle-mui` has zero chart or animation deps; opt in with `@littlebranches/giselle-mui/charts` or `.../motion`               |
-| `useNestedChecklist`                  | No MUI equivalent for parent/child done-state cascade (mark a phase done → all its milestones become done; all milestones done → phase auto-completes)                                                       | Framework-agnostic hook, reusable across any nested tree structure                                                                                                     |
-| `ToggleIconButton`                    | A toggle button that switches between pressed and not pressed states. Without it, moving the mouse too quickly results in the hover getting stuck. On top of that, the screen readers can not see it at all. | Fixes both issues by using CSS hover (instead of JS) and setting aria-pressed automatically.                                                                           |
-| `MetricCard`, `StatCard`              | Color-tinted cards that work in both light and dark mode usually require `useColorScheme()` re-renders or hardcoded hex pairs for each mode                                                                  | `theme.vars.palette[color].mainChannel` — the CSS custom property flips automatically with the color scheme                                                            |
-| `StatCardRow`                         | Building a responsive multi-card stat row normally means repeating `xs`/`sm`/`md` breakpoint logic in every layout that needs one                                                                            | Breakpoints baked in (`xs:12, sm:6, md:3`) and chart rendering is opt-in via `renderChart`, so the main bundle stays free of ApexCharts                                |
+| Component / utility                              | Decision left to the consumer by MUI                                                                                                                                                                         | What this library decides for you                                                                                                                                                                                                        |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SelectableCard`                                 | `<Paper onClick={...}>` is not keyboard accessible — `Tab` will not focus it and `Enter`/`Space` will not trigger it                                                                                         | `ButtonBase` as the root element — keyboard and pointer are identical, zero consumer code required                                                                                                                                       |
+| `Accordion`                                      | Adding a checkbox to the heading creates `<button><button>` — invalid HTML and an ARIA violation. The common workaround is `pointer-events: none` hacks that break keyboard                                  | `CheckIconButton` is a fully independent interactive element; expand/collapse and done-toggle never share a trigger                                                                                                                      |
+| `channelAlpha`                                   | In MUI's CSS variables mode `theme.palette.primary.main` does not respond to the active color scheme. The correct `rgba(var(--channel) / alpha)` pattern is underdocumented and easy to get wrong            | One function, correct in light AND dark mode, works wherever `theme.vars.palette.*Channel` is available                                                                                                                                  |
+| `GiselleIcon` + `createIconRegistrar`            | `@iconify/react` silently fetches from `api.iconify.design` when an icon string is not pre-registered — a production CDN dependency and a render flash                                                       | Pre-registration is enforced at test time; a missing icon is a test failure, not a runtime surprise                                                                                                                                      |
+| `TimelineTwoColumn`                              | MUI Lab has a basic `Timeline`. Nothing provides alternating columns, phase cards, milestone badges, expandable rows, or a `done` state API                                                                  | Full feature set, accessible eye-button interactions (WCAG 2.2 AA compliant where used), column-side invariants regression-tested, single `TimelinePhase[]` data shape                                                                   |
+| `TimelineCompact`                                | The two-column layout does not fit mobile widths. The usual fix is a separate data shape or complex responsive logic in the data layer                                                                       | Same `TimelinePhase[]` data shape — swap `TimelineTwoColumn` for `TimelineCompact` at `xs`/`sm`, one line of code, no data changes                                                                                                       |
+| Root MUI wrappers (`sx` spread)                  | Most third-party MUI wrappers accept `sx` as a single value. Passing an array silently drops every entry after the first — which is the MUI-recommended way to extend styles                                 | Components that expose root MUI styling props spread `sx` correctly: `sx={[base, ...(Array.isArray(sx) ? sx : [sx])]}`                                                                                                                   |
+| `/chart`, `/lab`, `/motion`, `/section` subpaths | A library that bundles ApexCharts, `@mui/lab`, or framer-motion forces those dependencies on every consumer, even those who use neither                                                                      | One tsup entry per `src/components/` category folder; the plain `.` import stays free of ApexCharts (`.../chart`). Since the `TimelineBoard` ships from `/material` (#1091), `@mui/lab` and framer-motion are required peers (see `docs/adr/0002-bundle-subpaths-follow-category-folders.md`) |
+| `useNestedChecklist`                             | No MUI equivalent for parent/child done-state cascade (mark a phase done → all its milestones become done; all milestones done → phase auto-completes)                                                       | Framework-agnostic hook, reusable across any nested tree structure                                                                                                                                                                       |
+| `ToggleIconButton`                               | A toggle button that switches between pressed and not pressed states. Without it, moving the mouse too quickly results in the hover getting stuck. On top of that, the screen readers can not see it at all. | Fixes both issues by using CSS hover (instead of JS) and setting aria-pressed automatically.                                                                                                                                             |
+| `MetricCard`, `StatCard`                         | Color-tinted cards that work in both light and dark mode usually require `useColorScheme()` re-renders or hardcoded hex pairs for each mode                                                                  | `theme.vars.palette[color].mainChannel` — the CSS custom property flips automatically with the color scheme                                                                                                                              |
+| `StatCardRow`                                    | Building a responsive multi-card stat row normally means repeating `xs`/`sm`/`md` breakpoint logic in every layout that needs one                                                                            | Breakpoints baked in (`xs:12, sm:6, md:3`) and chart rendering is opt-in via `renderChart`, so the main bundle stays free of ApexCharts                                                                                                  |
 
 ---
 
@@ -108,7 +108,7 @@ Until the package is on npm, use it from disk — see [Local development](#local
 
 ## ⚠️ ThemeProvider requirement
 
-These components are built on **MUI v7 CSS variables mode**. They require a
+These components are built on **MUI 9 CSS variables mode**. They require a
 `ThemeProvider` somewhere above them in the React tree.
 
 Without a theme provider, `theme.vars.*` CSS custom properties are not injected, and
@@ -158,14 +158,14 @@ Full integration guides:
 | `TimelineTwoColumn` + `PhaseCard` + `TimelineDot` | Two-column alternating timeline for career or roadmap layouts — phase cards, milestone badges, animated active dot, checklist mode.                                                                                                                 |
 | `TimelineCompact`                                 | Single-column accordion timeline for the same `TimelinePhase[]` data — swap in at `xs`/`sm` breakpoints, no data layer changes required.                                                                                                            |
 | `TaskList`                                        | Flat or nested task checklist driven by `TimelinePhase[]` task arrays — done-state, priority badges, and optional eye-button viewed tracking.                                                                                                       |
-| `RadialProgressCard`                              | Multi-segment radial bar chart card showing one aggregate metric with per-dimension breakdown — encodes the ApexCharts radial-bar configuration once. Imported from `@littlebranches/giselle-mui/charts`.                                           |
+| `RadialProgressCard`                              | Multi-segment radial bar chart card showing one aggregate metric with per-dimension breakdown — encodes the ApexCharts radial-bar configuration once. Imported from `@littlebranches/giselle-mui/chart`.                                            |
 | `useNestedChecklist`                              | Framework-agnostic hook for parent/child done-state cascade — mark a phase done → all milestones become done; all milestones done → phase auto-completes.                                                                                           |
 | `IconActionBar`                                   | Horizontal row of `Tooltip` + `IconButton` pairs — encodes the disabled-child `<span>` wrapper pattern so tooltips work on disabled buttons.                                                                                                        |
 | `ToggleIconButton`                                | A toggle button that switches between pressed and not pressed states — built with CSS-driven hover instead of JavaScript, and with `aria-pressed` set automatically, so the hover never gets stuck and screen readers always know the toggle state. |
 | `FloatingSubNav`                                  | Sticky / fixed floating pill navigation bar with `framer-motion` enter/exit animation — position-mode aware, scroll-offset configurable.                                                                                                            |
 | `SectionTitle` + `SectionCaption`                 | Section heading with optional subtitle and colour accent, and a standalone caption primitive — consistent vertical rhythm across section layouts.                                                                                                   |
 | `SectionContainer`                                | Standardised section wrapper with configurable max-width, padding, and background — ensures consistent outer spacing across all section layouts.                                                                                                    |
-| `TwoColumnShowcaseRow`                            | Responsive two-column row (text + visual) for showcase/feature layouts — MUI v7 Grid v2 with configurable column widths.                                                                                                                            |
+| `TwoColumnShowcaseRow`                            | Responsive two-column row (text + visual) for showcase/feature layouts — MUI 9 Grid v2 with configurable column widths.                                                                                                                             |
 
 **Full API documentation, prop tables, and live examples → [Storybook](https://giselle-mui-storybook.vercel.app)** (or build locally with `npm run build-storybook` to preview unreleased changes before they reach `main`)
 
@@ -194,14 +194,18 @@ npm install @littlebranches/giselle-mui
 Peer dependencies (install separately if not already in your project):
 
 ```bash
-npm install @mui/material @mui/lab @emotion/react @emotion/styled react react-dom
+npm install @mui/material @mui/lab @emotion/react @emotion/styled react react-dom framer-motion \
+  react-markdown remark-gfm rehype-highlight \
+  @tiptap/core @tiptap/react @tiptap/pm @tiptap/starter-kit @tiptap/markdown @tiptap/extensions \
+  @tiptap/extension-image @tiptap/extension-table
 ```
 
-Required if you use `FloatingSubNav`:
+`framer-motion`, the markdown packages and the `@tiptap/*` packages are required since the `TimelineBoard` (and its markdown
+editor) ships from `/material` and the plain import (#1091). The Atlassian drag and drop packages are the library's own dependencies:
+they install with it.
 
-```bash
-npm install framer-motion
-```
+MUI 9 is required: `@mui/material` `^9.0.0`, `@mui/lab` `^9.0.0-beta.3` and, for the date pickers,
+`@mui/x-date-pickers` `^9.0.0`. MUI 7 is no longer supported.
 
 Optional — only required if you use `GiselleIcon`:
 
@@ -244,6 +248,26 @@ import {
 ```
 
 ---
+
+### Input atoms are for the form layer
+
+`RHFTextField`, `RHFNumberInput`, `RHFSelect`, `OptionList`, `ToggleCard` and the rest of the input atoms are still exported
+from the package entry, but only the form layer should use them. To take typed or chosen input in an app, use `DynamicForm`
+(never a standalone `DynamicField`): it gives every field the same length, range, format and allowed-choice checks, and refuses an
+invalid value with a message instead of cutting it down. Do not build an input from the atoms or from a bare MUI `TextField`.
+
+#### One `DynamicForm` is the way input leaves the app
+
+Every typed or chosen value goes through a `DynamicForm`. Never use a standalone `DynamicField`, a bare input or a bare MUI `TextField`.
+
+- **One form groups the fields that belong together, wherever that makes sense**: the fields of one page, panel, popover or task. Do not make many tiny forms only because each input needs a `DynamicForm` around it. The test: "does this field belong with other fields the user fills in together?" If yes, it goes in that form. A control that is alone by nature (the single date of a "Set due date" popover) is still a `DynamicForm`, with one field.
+- **Why, most important first:**
+  1. **Consistent submissions.** Every value leaves the app through a `DynamicForm` submit, so every form request has the same shape, the same checks (length, range, format, allowed choices) and the same refusal messages. The form is the one funnel all input passes through.
+  2. **Consistent look and behaviour.** Every form looks and behaves the same.
+- **Pick the field type that matches the value.** A date is a `timelineDate` field (the library's one date field), never `text`.
+- A gate check cannot judge whether fields are grouped sensibly, so that is a review point: look for many one-field forms on one page.
+
+Removing the exports would break existing apps, so they stay until both sites have been checked.
 
 ## GiselleIcon and icon registration
 
@@ -298,7 +322,7 @@ Full setup guide (framework examples, viewBox rules, monorepo caveats):
 ## Tech stack
 
 - React 18+ with TypeScript — strict mode, no `any`
-- `@mui/material` v7 (CSS variables mode — `theme.vars.palette.*`, not `theme.palette.*`)
+- `@mui/material` v9 (CSS variables mode — `theme.vars.palette.*`, not `theme.palette.*`)
 - `@iconify/react` for icons (Apache 2.0 — only allowed icon peer dependency)
 - Vitest + jsdom for unit tests
 - Storybook for visual development and autodoc
@@ -316,7 +340,7 @@ npm test
 npm run build
 ```
 
-**Developing alongside a consumer app (e.g. the alexrebula portfolio)?**
+**Developing alongside a consumer app (e.g. a private consuming app)?**
 Use [yalc](https://github.com/wclr/yalc) — a local package registry that installs your
 built dist as a real package (no symlinks, no junctions, Turbopack compatible):
 
@@ -343,7 +367,7 @@ Full workflow, publishing steps, and the reasoning behind yalc:
 | Core components         | ✅ Done    | `GiselleIcon`, `MetricCard`, `SelectableCard`, `QuoteCard`, `TimelineTwoColumn` — all with unit tests + READMEs                                                           |
 | Storybook stories       | ✅ Done    | Stories shipped for all components. Publicly hosted at [giselle-mui-storybook.vercel.app](https://giselle-mui-storybook.vercel.app), redeployed on every merge to `main`. |
 | Phase A theme utilities | ✅ Done    | `channelAlpha`, `hexToChannel`, `pxToRem`/`remToPx` — see [`docs/roadmap.md`](./docs/roadmap.md)                                                                          |
-| Phase B brand theme     | ✅ Done    | `giselleTheme` preset + palette constants — import from `@littlebranches/giselle-mui/utils` — see [`docs/roadmap.md`](./docs/roadmap.md)                                  |
+| Phase B brand theme     | ✅ Done    | `giselleTheme` preset (main entry) + palette constants (main and `/utils`) — see [`docs/roadmap.md`](./docs/roadmap.md)                                                   |
 | npm publish             | ⬜ Planned | Alongside portfolio launch, May/June 2026                                                                                                                                 |
 | Additional components   | ⬜ Planned | Components extracted from portfolio patterns as they meet the extraction checklist                                                                                        |
 
@@ -371,13 +395,13 @@ MIT — see [LICENSE](./LICENSE).
 
 ## Background
 
-This library grew out of building production applications with commercial MUI themes — in particular the [Minimals MUI kit](https://minimals.cc). That work revealed which MUI design decisions are most commonly left to the consumer and most commonly gotten wrong. Every component here is an original implementation, written from scratch and licensed MIT. None of the source code from Minimals or any other proprietary theme has been copied or derived.
+This library grew out of building production applications with commercial MUI themes. That work revealed which MUI design decisions are most commonly left to the consumer and most commonly gotten wrong. Every component here is an original implementation, written from scratch and licensed MIT. None of the source code from any proprietary theme has been copied or derived.
 
 ---
 
 ## Contributing
 
-Issues and pull requests are welcome. Before opening a PR, please read the quality gate requirements — all checks (Structure, Prettier, ESLint, TypeScript, Vitest, tsup build, Storybook build) must pass. The pre-push hook runs them automatically.
+Issues and pull requests are welcome. Before opening a PR, please read the quality gate requirements — all checks (Structure, Prettier, ESLint, TypeScript, Vitest, tsup build, Storybook build) must pass. The pre-push hook runs them automatically, cheapest checks first: a Prettier failure stops the run in seconds, before ESLint, TypeScript, the tests and the build, and any earlier failure stops it before the tests and the build, and `--no-bail` runs everything anyway. The pre-commit hook formats the staged source files with Prettier so a commit is already formatted. See [scripts/quality-gate/README.md](./scripts/quality-gate/README.md).
 
 See [docs/local-development.md](./docs/local-development.md) to get started.
 

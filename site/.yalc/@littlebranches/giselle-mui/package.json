@@ -14,15 +14,21 @@
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
+    "./eslint-plugin": "./eslint-plugin/index.mjs",
     "./utils": {
       "types": "./dist/utils.d.ts",
       "import": "./dist/utils.js",
       "require": "./dist/utils.cjs"
     },
+    "./chart": {
+      "types": "./dist/chart.d.ts",
+      "import": "./dist/chart.js",
+      "require": "./dist/chart.cjs"
+    },
     "./charts": {
-      "types": "./dist/charts.d.ts",
-      "import": "./dist/charts.js",
-      "require": "./dist/charts.cjs"
+      "types": "./dist/chart.d.ts",
+      "import": "./dist/chart.js",
+      "require": "./dist/chart.cjs"
     },
     "./motion": {
       "types": "./dist/motion.d.ts",
@@ -33,50 +39,129 @@
       "types": "./dist/lab.d.ts",
       "import": "./dist/lab.js",
       "require": "./dist/lab.cjs"
+    },
+    "./scrollbar": {
+      "types": "./dist/scrollbar.d.ts",
+      "import": "./dist/scrollbar.js",
+      "require": "./dist/scrollbar.cjs"
+    },
+    "./material": {
+      "types": "./dist/material.d.ts",
+      "import": "./dist/material.js",
+      "require": "./dist/material.cjs"
+    },
+    "./section": {
+      "types": "./dist/section.d.ts",
+      "import": "./dist/section.js",
+      "require": "./dist/section.cjs"
+    },
+    "./theming": {
+      "types": "./dist/theming.d.ts",
+      "import": "./dist/theming.js",
+      "require": "./dist/theming.cjs"
+    },
+    "./cms-words": {
+      "types": "./dist/cms-words.d.ts",
+      "import": "./dist/cms-words.js",
+      "require": "./dist/cms-words.cjs"
+    },
+    "./cms-words/en": {
+      "types": "./dist/cms-words/en.d.ts",
+      "import": "./dist/cms-words/en.js",
+      "require": "./dist/cms-words/en.cjs"
+    },
+    "./cms-words/sl": {
+      "types": "./dist/cms-words/sl.d.ts",
+      "import": "./dist/cms-words/sl.js",
+      "require": "./dist/cms-words/sl.cjs"
+    },
+    "./cms-words/mui": {
+      "types": "./dist/cms-words/mui.d.ts",
+      "import": "./dist/cms-words/mui.js",
+      "require": "./dist/cms-words/mui.cjs"
+    },
+    "./cms-words/testing": {
+      "types": "./dist/cms-words/testing.d.ts",
+      "import": "./dist/cms-words/testing.js",
+      "require": "./dist/cms-words/testing.cjs"
+    },
+    "./cms-conformance": {
+      "types": "./dist/cms-conformance.d.ts",
+      "import": "./dist/cms-conformance.js",
+      "require": "./dist/cms-conformance.cjs"
+    },
+    "./timeline-date": {
+      "types": "./dist/timeline-date.d.ts",
+      "import": "./dist/timeline-date.js",
+      "require": "./dist/timeline-date.cjs"
     }
   },
   "publishConfig": {
-    "access": "public"
+    "access": "restricted",
+    "registry": "https://npm.pkg.github.com"
   },
   "files": [
     "dist",
+    "eslint-plugin",
     "README.md",
     "LICENSE"
   ],
   "sideEffects": false,
+  "gateStamp": {
+    "dir": "scripts/quality-gate/gate-stamp",
+    "gateFiles": [
+      "scripts/quality-gate",
+      "package.json",
+      "tsconfig.json",
+      "eslint.config.mjs",
+      "prettier.config.mjs",
+      "vitest.config.ts",
+      "vitest.setup.ts",
+      "tsup.config.ts",
+      "scripts/tsconfig.json",
+      ".storybook/tsconfig.json",
+      ".githooks/pre-push"
+    ],
+    "fullCommand": "npm run check:verify:full"
+  },
   "scripts": {
     "prebuild": "node -e \"require('fs').rmSync('dist', {recursive:true,force:true})\"",
     "build": "tsup",
-    "typecheck": "tsc --noEmit",
-    "lint": "eslint \"src/**/*.{ts,tsx}\"",
-    "lint:fix": "eslint --fix \"src/**/*.{ts,tsx}\"",
-    "fm:check": "prettier --check \"src/**/*.{ts,tsx}\"",
-    "fm:fix": "prettier --write \"src/**/*.{ts,tsx}\"",
+    "prepack": "npm run build 1>&2",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts/tsconfig.json && tsc --noEmit -p .storybook/tsconfig.json",
+    "lint": "eslint \"src/**/*.{ts,tsx}\" \"scripts/**/*.{js,cjs,mjs,ts}\" \".storybook/**/*.{ts,tsx}\"",
+    "lint:fix": "eslint --fix \"src/**/*.{ts,tsx}\" \"scripts/**/*.{js,cjs,mjs,ts}\" \".storybook/**/*.{ts,tsx}\"",
+    "fm:check": "prettier --check \"src/**/*.{ts,tsx}\" \"scripts/**/*.{js,cjs,mjs,ts}\"",
+    "fm:fix": "prettier --write \"src/**/*.{ts,tsx}\" \"scripts/**/*.{js,cjs,mjs,ts}\"",
     "test": "vitest run --project=unit",
     "test:watch": "vitest --project=unit",
     "test:coverage": "vitest run --project=unit --coverage",
     "test:visual": "vitest run --project=storybook",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "check": "node scripts/quality-gate.js --fix",
-    "check:verify": "node scripts/quality-gate.js --verify",
-    "check:verify:fast": "node scripts/quality-gate.js --verify --no-storybook",
-    "check:verify:smart": "node scripts/quality-gate.js --verify --smart --storybook",
-    "check:verify:full": "node scripts/quality-gate.js --verify --storybook",
-    "clean": "rm -rf dist storybook-static",
-    "changeset": "changeset",
-    "version": "changeset version",
-    "release": "changeset publish",
-    "postinstall": "node --input-type=module -e \"import('./scripts/setup-hooks.js').catch((error)=>{const msg=String(error?.message??'');const isMissingSetupHooks=error?.code==='ERR_MODULE_NOT_FOUND'&&(msg.includes('scripts/setup-hooks.js')||msg.includes('scripts\\\\setup-hooks.js'));if(!isMissingSetupHooks){console.error('Failed to run scripts/setup-hooks.js during postinstall.');console.error(error);process.exitCode=1;}})\""
+    "check": "node scripts/quality-gate/quality-gate/quality-gate.ts --fix",
+    "check:input-boundary:site": "node scripts/quality-gate/check-input-boundary/check-input-boundary.ts --site",
+    "check:verify": "node scripts/quality-gate/quality-gate/quality-gate.ts --verify",
+    "check:verify:fast": "node scripts/quality-gate/quality-gate/quality-gate.ts --verify --smart --no-storybook",
+    "check:verify:smart": "node scripts/quality-gate/quality-gate/quality-gate.ts --verify --smart --storybook",
+    "gate:fast": "node scripts/quality-gate/quality-gate/quality-gate.ts --verify --smart",
+    "gate:full": "node scripts/quality-gate/gate-stamp/gate-stamp.mjs ensure",
+    "gate:full:status": "node scripts/quality-gate/gate-stamp/gate-stamp.mjs status",
+    "check:verify:full": "node scripts/quality-gate/quality-gate/quality-gate.ts --verify --storybook",
+    "generate:dod-docs": "node scripts/dod-docs/generate-dod-docs/generate-dod-docs.ts",
+    "generate:dod-docs:check": "node scripts/dod-docs/generate-dod-docs/generate-dod-docs.ts --check",
+    "preview:sync": "node scripts/preview-sync/preview-sync.ts",
+    "sync:skills-data": "tsx scripts/sync-skills-data/sync-skills-data.ts",
+    "clean": "rm -rf dist storybook-static"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/LittleBranches/giselle-mui.git"
+    "url": "git+https://github.com/AlexRebula/giselle-mui.git"
   },
   "bugs": {
-    "url": "https://github.com/LittleBranches/giselle-mui/issues"
+    "url": "https://github.com/AlexRebula/giselle-mui/issues"
   },
-  "homepage": "https://github.com/LittleBranches/giselle-mui#readme",
+  "homepage": "https://github.com/AlexRebula/giselle-mui#readme",
   "engines": {
     "node": "^20.19.0 || ^22.13.0 || >=24.0.0"
   },
@@ -93,27 +178,73 @@
     "@emotion/react": "^11.0.0",
     "@emotion/styled": "^11.0.0",
     "@iconify/react": "^5.0.0 || ^6.0.0",
-    "@mui/lab": "^7.0.0 || ^9.0.0-beta.3",
-    "@mui/material": "^7.0.0 || ^9.0.0",
+    "@mui/lab": "^9.0.0-beta.3",
+    "@mui/material": "^9.0.0",
+    "@mui/x-date-pickers": "^9.0.0",
+    "@tiptap/core": "^3.0.0",
+    "@tiptap/extension-image": "^3.0.0",
+    "@tiptap/extension-table": "^3.0.0",
+    "@tiptap/extensions": "^3.0.0",
+    "@tiptap/markdown": "^3.0.0",
+    "@tiptap/pm": "^3.0.0",
+    "@tiptap/react": "^3.0.0",
+    "@tiptap/starter-kit": "^3.0.0",
     "apexcharts": "^5.10.1",
+    "dayjs": "^1.11.0",
     "framer-motion": "^11.0.0 || ^12.0.0",
+    "mui-one-time-password-input": "^7.0.0",
     "react": "^18.0.0 || ^19.0.0",
-    "react-apexcharts": "^2.1.1",
-    "react-dom": "^18.0.0 || ^19.0.0"
+    "react-apexcharts": "^2.2.1",
+    "react-dom": "^18.0.0 || ^19.0.0",
+    "react-hook-form": "^7.0.0",
+    "react-joyride": "^3.2.0",
+    "react-markdown": "^10.0.0",
+    "rehype-highlight": "^7.0.0",
+    "remark-gfm": "^4.0.0",
+    "simplebar-react": "^3.0.0",
+    "zod": "^4.0.0"
   },
   "peerDependenciesMeta": {
     "apexcharts": {
       "optional": true
     },
-    "framer-motion": {
-      "optional": true
-    },
     "react-apexcharts": {
       "optional": true
     },
-    "@mui/lab": {
+    "@mui/x-date-pickers": {
+      "optional": true
+    },
+    "dayjs": {
+      "optional": true
+    },
+    "mui-one-time-password-input": {
+      "optional": true
+    },
+    "react-hook-form": {
+      "optional": true
+    },
+    "zod": {
+      "optional": true
+    },
+    "simplebar-react": {
+      "optional": true
+    },
+    "react-joyride": {
       "optional": true
     }
   },
-  "yalcSig": "b38f7a0f3fe4df63865cc852b732b36a"
+  "dependencies": {
+    "@atlaskit/pragmatic-drag-and-drop": "^1.8.1",
+    "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "^2.1.5",
+    "@atlaskit/pragmatic-drag-and-drop-hitbox": "^1.2.0",
+    "libphonenumber-js": "^1.13.17",
+    "minimal-shared": "^1.1.6",
+    "react-phone-number-input": "^3.4.18"
+  },
+  "branchNames": {
+    "exempt": [
+      "chore/sync-skills-*"
+    ]
+  },
+  "yalcSig": "d508ff1cf1076649e67a1ce41fb0a0bc"
 }
