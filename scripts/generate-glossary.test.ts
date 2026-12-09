@@ -59,6 +59,14 @@ describe('generateGlossary', () => {
     ]);
   });
 
+  it('names both fields when a word has neither', () => {
+    writeWord('flow.md', '## What it means\n');
+
+    expect(generateGlossary(docsRoot).problems).toEqual([
+      'flow.md: no "title" and no "description" in its frontmatter',
+    ]);
+  });
+
   it('finds a title and a short definition for every word in docs/glossary/', () => {
     const { terms, problems } = generateGlossary(REPO_DOCS);
 

@@ -59,7 +59,8 @@ export function generateGlossary(docsRoot: string): GlossaryResult {
     const title = frontmatter.title?.trim();
     const description = frontmatter.description?.trim();
     if (!title || !description) {
-      problems.push(`${file}: no "${title ? 'description' : 'title'}" in its frontmatter`);
+      const missing = [!title && '"title"', !description && '"description"'].filter(Boolean);
+      problems.push(`${file}: no ${missing.join(' and no ')} in its frontmatter`);
       continue;
     }
     terms.push({ href: `/${GLOSSARY_DIR}/${basename(file, '.md')}`, title, description });

@@ -3,9 +3,9 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { GlossaryLink } from './glossary-link';
-import type { GlossaryTerm } from './types';
+import type { MarkdownGlossaryTerm } from '@littlebranches/giselle-mui';
 
-const TERMS: GlossaryTerm[] = [
+const TERMS: MarkdownGlossaryTerm[] = [
   { href: '/glossary/skill', title: 'Skill', description: 'One packaged procedure.' },
 ];
 
