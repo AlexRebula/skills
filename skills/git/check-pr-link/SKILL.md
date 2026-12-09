@@ -73,10 +73,9 @@ Flag any issue checkbox that looks satisfied per the PR but is still unchecked.
 Also read the issue's **state**. For every unticked box, note how the agent can check it: from the
 PR (a line in its checklist or diff), by running a test or command, or in a browser (a visual check, a
 deployed page). A box worded for a person ("verified by the repo owner", an owner's sign-off) is not
-permanently unticked: by default the agent makes that check itself and ticks it with its evidence. A
-box stays unticked only when the repo's own instructions keep that check for a person (report it as
-theirs), or when the agent tried and could not check it (for example a part behind a sign-in the owner
-did not open), with a stated reason. If the issue is
+permanently unticked: the owner does not tick boxes, so the agent makes that check itself and ticks it
+with its evidence. The only box that stays unticked is one the agent tried and could not check (for
+example a part behind a sign-in the owner did not open), and it needs a stated reason. If the issue is
 **closed while any box is unticked**, report it as **closed early**, because that is the state a closing
 keyword leaves behind.
 

@@ -35,10 +35,10 @@ Run typechecking regularly, single test files regularly, and the full test suite
 
 ## You make every check, including visual ones
 
-By default, every acceptance criterion is yours to check and tick, including one worded for a person ("verified by the repo owner", "looks right", "renders identically to X", a side-by-side comparison). The one exception: the repo's own instructions (its `AGENTS.md`, `CLAUDE.md` or equivalent) keep a named check for a person. Leave only that check for them, and say so in your report.
+The owner does not tick checklist items. Every acceptance criterion is yours to check and tick, including one worded for a person ("verified by the repo owner", "looks right", "renders identically to X", a side-by-side comparison):
 
 - **Check it, then tick it.** Implement everything mechanically verifiable (types, lint, tests, build) to completion. For a visual criterion, open the result in a browser (a dev-preview route, a Storybook story, a running dev server, or the live site), look at it against the reference, and take a screenshot as evidence. Tick each item the evidence supports, and say in plain words what you checked: what you saw in the browser, the test or command you ran, or the line in the diff.
-- **Name what you could not check.** When a part sits behind a sign-in, ask the owner once to sign in in the browser, then carry on (never type a password yourself). If they don't, or a check cannot be made for another reason, leave that item unticked and say which part was not checked and why. Never leave an item unticked silently, and never hand the owner an item to tick that the repo's instructions do not keep for them.
+- **Name what you could not check.** When a part sits behind a sign-in, ask the owner once to sign in in the browser, then carry on (never type a password yourself). If they don't, or a check cannot be made for another reason, leave that item unticked and say which part was not checked and why. Never leave an item unticked silently, and never hand the owner an item to tick.
 - **Close the ticket** when every item is ticked, with a short comment saying what was checked and what was not.
 
 You still never merge, deploy, publish a release or change a live database on your own: ask the owner first.
