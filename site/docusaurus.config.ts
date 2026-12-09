@@ -42,7 +42,7 @@ const config: Config = {
           include: [
             'overview.md',
             'skills-flows-harnesses.md',
-            'vocabulary/**/*.{md,mdx}',
+            'glossary/**/*.{md,mdx}',
             'engineering/**/*.{md,mdx}',
             'wiki/**/*.{md,mdx}',
             'daily-workflow/**/*.{md,mdx}',

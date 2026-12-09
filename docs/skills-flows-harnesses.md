@@ -86,7 +86,7 @@ Use these words on purpose:
 
 Do not call a single `SKILL.md` a harness. Do not call SwarmForge a skill pack. Do not call `/standup-prep` "just startup" if you also mean `/implement-tickets` and `/session-wrap`.
 
-For the fuller per-term treatment — definitions, examples, and edge cases — see the [vocabulary index](vocabulary/index.md).
+For the fuller per-term treatment — definitions, examples, and edge cases — see the [glossary](glossary/index.md).
 
 A one-paragraph version of all of this, worth reusing wherever a short definition is more useful than the full page:
 

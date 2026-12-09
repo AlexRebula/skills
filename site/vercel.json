@@ -1,4 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "cd .. && npm ci && cd site && npm ci"
+  "installCommand": "cd .. && npm ci && cd site && npm ci",
+  "redirects": [
+    { "source": "/vocabulary", "destination": "/glossary", "permanent": true },
+    { "source": "/vocabulary/:path*", "destination": "/glossary/:path*", "permanent": true }
+  ]
 }

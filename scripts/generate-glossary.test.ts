@@ -2,20 +2,20 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { generateVocabulary } from './generate-vocabulary';
+import { generateGlossary } from './generate-glossary';
 
 const REPO_DOCS = join(__dirname, '..', 'docs');
 
-describe('generateVocabulary', () => {
+describe('generateGlossary', () => {
   let docsRoot: string;
 
   function writeWord(file: string, body: string) {
-    writeFileSync(join(docsRoot, 'vocabulary', file), body);
+    writeFileSync(join(docsRoot, 'glossary', file), body);
   }
 
   beforeEach(() => {
-    docsRoot = mkdtempSync(join(tmpdir(), 'vocabulary-'));
-    mkdirSync(join(docsRoot, 'vocabulary'));
+    docsRoot = mkdtempSync(join(tmpdir(), 'glossary-'));
+    mkdirSync(join(docsRoot, 'glossary'));
   });
 
   afterEach(() => {
@@ -28,10 +28,8 @@ describe('generateVocabulary', () => {
       '---\ntitle: "Skill"\ndescription: "One packaged procedure."\n---\n\n## What it means\n'
     );
 
-    expect(generateVocabulary(docsRoot)).toEqual({
-      terms: [
-        { href: '/vocabulary/skill', title: 'Skill', description: 'One packaged procedure.' },
-      ],
+    expect(generateGlossary(docsRoot)).toEqual({
+      terms: [{ href: '/glossary/skill', title: 'Skill', description: 'One packaged procedure.' }],
       problems: [],
     });
   });
@@ -41,13 +39,13 @@ describe('generateVocabulary', () => {
     writeWord('_category_.json', '{}');
     writeWord('flow.md', '---\ntitle: "Flow"\ndescription: "A path through skills."\n---\n');
 
-    expect(generateVocabulary(docsRoot).terms.map((term) => term.title)).toEqual(['Flow']);
+    expect(generateGlossary(docsRoot).terms.map((term) => term.title)).toEqual(['Flow']);
   });
 
   it('reports a word with no short definition', () => {
     writeWord('wrap.md', '---\ntitle: "Wrap"\n---\n\n## What it means\n');
 
-    expect(generateVocabulary(docsRoot)).toEqual({
+    expect(generateGlossary(docsRoot)).toEqual({
       terms: [],
       problems: ['wrap.md: no "description" in its frontmatter'],
     });
@@ -56,13 +54,13 @@ describe('generateVocabulary', () => {
   it('reports a word with no title', () => {
     writeWord('router.md', '---\ndescription: "Names the other skills."\n---\n');
 
-    expect(generateVocabulary(docsRoot).problems).toEqual([
+    expect(generateGlossary(docsRoot).problems).toEqual([
       'router.md: no "title" in its frontmatter',
     ]);
   });
 
-  it('finds a title and a short definition for every word in docs/vocabulary/', () => {
-    const { terms, problems } = generateVocabulary(REPO_DOCS);
+  it('finds a title and a short definition for every word in docs/glossary/', () => {
+    const { terms, problems } = generateGlossary(REPO_DOCS);
 
     expect(problems).toEqual([]);
     expect(terms.length).toBeGreaterThan(0);

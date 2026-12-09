@@ -48,8 +48,8 @@ describe('InlineMarkdown', () => {
     expect(container.querySelector('strong')).toHaveTextContent('bold');
   });
 
-  it("shows a word's definition tooltip on a link to its vocabulary page", async () => {
-    render(<InlineMarkdown text="Each folder is one [skill](/vocabulary/skill)." />);
+  it("shows a word's definition tooltip on a link to its glossary page", async () => {
+    render(<InlineMarkdown text="Each folder is one [skill](/glossary/skill)." />);
 
     await userEvent.hover(screen.getByRole('link', { name: 'skill' }));
 
@@ -57,7 +57,7 @@ describe('InlineMarkdown', () => {
     expect(tooltip).toHaveTextContent('Skill');
     expect(screen.getByRole('link', { name: 'Read definition' })).toHaveAttribute(
       'href',
-      '/vocabulary/skill'
+      '/glossary/skill'
     );
   });
 

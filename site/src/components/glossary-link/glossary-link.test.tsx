@@ -2,19 +2,19 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { VocabularyLink } from './vocabulary-link';
-import type { VocabularyTerm } from './types';
+import { GlossaryLink } from './glossary-link';
+import type { GlossaryTerm } from './types';
 
-const TERMS: VocabularyTerm[] = [
-  { href: '/vocabulary/skill', title: 'Skill', description: 'One packaged procedure.' },
+const TERMS: GlossaryTerm[] = [
+  { href: '/glossary/skill', title: 'Skill', description: 'One packaged procedure.' },
 ];
 
-describe('VocabularyLink', () => {
+describe('GlossaryLink', () => {
   it('shows the word and its short definition when the pointer is on a link to its page', async () => {
     render(
-      <VocabularyLink href="/vocabulary/skill" terms={TERMS}>
-        <a href="/vocabulary/skill">skills</a>
-      </VocabularyLink>
+      <GlossaryLink href="/glossary/skill" terms={TERMS}>
+        <a href="/glossary/skill">skills</a>
+      </GlossaryLink>
     );
 
     await userEvent.hover(screen.getByRole('link', { name: 'skills' }));
@@ -24,15 +24,15 @@ describe('VocabularyLink', () => {
     expect(tooltip).toHaveTextContent('One packaged procedure.');
     expect(screen.getByRole('link', { name: 'Read definition' })).toHaveAttribute(
       'href',
-      '/vocabulary/skill'
+      '/glossary/skill'
     );
   });
 
   it('leaves a link to any other page as it is', async () => {
     render(
-      <VocabularyLink href="/overview" terms={TERMS}>
+      <GlossaryLink href="/overview" terms={TERMS}>
         <a href="/overview">overview</a>
-      </VocabularyLink>
+      </GlossaryLink>
     );
 
     await userEvent.hover(screen.getByRole('link', { name: 'overview' }));
@@ -42,9 +42,9 @@ describe('VocabularyLink', () => {
 
   it('leaves a link to a part of a word page as it is, since only the whole address is the word', async () => {
     render(
-      <VocabularyLink href="/vocabulary/skill#in-this-fork" terms={TERMS}>
-        <a href="/vocabulary/skill#in-this-fork">in this fork</a>
-      </VocabularyLink>
+      <GlossaryLink href="/glossary/skill#in-this-fork" terms={TERMS}>
+        <a href="/glossary/skill#in-this-fork">in this fork</a>
+      </GlossaryLink>
     );
 
     await userEvent.hover(screen.getByRole('link', { name: 'in this fork' }));
