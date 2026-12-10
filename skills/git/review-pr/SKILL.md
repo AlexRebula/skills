@@ -198,16 +198,31 @@ Rules:
 - Post even with zero findings, with body: "No findings."
 - Every review body must end with: `---\n*Review · in collaboration with Claude*`
 
-**Branch mode: report in chat only:**
+**Branch mode: report in chat, and save the findings for the PR:**
 
-Group findings by severity. Print a table:
+Group findings by severity. Print a table **in the chat, before any fix starts**:
 
 ```
-| File | Line | Severity | Finding |
-| ---- | ---- | -------- | ------- |
+| File | Line | Severity | Finding | Fixed in |
+| ---- | ---- | -------- | ------- | -------- |
 ```
+
+The `Fixed in` column starts empty.
+
+Then save the same table, with the date, the branch name and one line saying which axes ran, to the branch's findings file. The file sits inside the repo's git folder, so it is never committed, and every worktree of the repo sees it:
+
+```sh
+FINDINGS="$(git rev-parse --git-common-dir)/review-findings/$(git branch --show-current | tr '/' '_').md"
+mkdir -p "$(dirname "$FINDINGS")"
+```
+
+Write the file even when there are no findings: "No findings" is a result the PR should show too.
 
 End with: "Fix blocking findings before opening the PR."
+
+**Stop here.** Fixing is a separate step that starts after the user has seen the table. Do not read the sub-agents' reports and go straight to fixing: the review is a report owed to the user first, and an unreported fix leaves no record that the review happened.
+
+When a finding is fixed later, put the fixing commit's short hash in its `Fixed in` cell, in the findings file. If the user agrees to leave a finding unfixed, write `not fixed: <reason>` there instead. `/create-pr` posts this file on the PR when it opens it.
 
 No Reviews API call is made in branch mode.
 
@@ -218,7 +233,7 @@ No Reviews API call is made in branch mode.
 After posting (PR mode) or printing (branch mode):
 
 - Total: N blocking, N non-blocking, N suggestions
-- Link to posted review (PR mode) or inline summary (branch mode)
+- Link to posted review (PR mode), or the inline table and the findings file's path (branch mode)
 - Worst single finding (if any)
 
 ---

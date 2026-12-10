@@ -290,6 +290,31 @@ Never write `Closes`, `Fixes` or `Resolves` in a PR body yourself, here or in St
 when the PR merges, before its acceptance boxes are checked. Use `Refs #N`; `pr-merged` closes the
 issue afterwards, only when `check-pr-link` shows nothing is left.
 
+### Step 6c: Post the branch review's findings (automatic)
+
+If `/review-pr --branch` ran on this branch, its findings are in the branch's findings file:
+
+```sh
+FINDINGS="$(git rev-parse --git-common-dir)/review-findings/$(echo <branch> | tr '/' '_').md"
+```
+
+**If the file exists:**
+
+1. Check every row has its `Fixed in` cell filled: a commit hash, or `not fixed: <reason>` that the user agreed to. Fill any you can from this session's commits. A blocking finding with an empty cell means the PR should not have been opened: say so to the user.
+2. Post it as a comment on the PR, headed with a sentence saying this review ran before the PR existed:
+
+   ```sh
+   gh pr comment <PR-number> --repo <owner>/<repo> --body-file "$FINDINGS"
+   ```
+
+3. Check the comment is there (`gh pr view <PR-number> --json comments`). Only then move the file aside, so a later PR on the same branch does not post it again: `mv "$FINDINGS" "$FINDINGS.posted"`.
+
+If posting fails (for example GitHub returns a server error), keep the file and tell the user: the PR has no record of its review until the comment is posted.
+
+**If there is no file** and the branch changes code, say in the report that no pre-PR review record was found for this branch. Do not invent one.
+
+The PR description may summarise the review, but the summary does not replace the comment: a reviewer looking at the PR's conversation should see that a review happened, what it found, and which commit fixed each finding.
+
 ### Step 7: Trigger a review (optional)
 
 > **Only run this step if `request-review` was passed.** Requires a GitHub Copilot subscription with the code review feature enabled. If you use a different review bot (e.g. CodeRabbit, Graphite), adapt this step accordingly.
@@ -322,3 +347,4 @@ Report back with:
 - PR URL and number
 - Draft or ready-for-review — always state which, not just when `draft` was passed
 - Whether a review was triggered
+- The branch review's findings: posted (link to the comment), not posted (why), or no findings file for this branch
