@@ -12,6 +12,11 @@
 # To bypass in exceptional circumstances (use sparingly):
 #   git push --no-verify
 
+# git runs a hook with GIT_DIR and friends set to the real repository, and every test started below would inherit them: a
+# test that runs `git init` in a throw-away folder would then change the real repository. Clear them before anything runs.
+# The hook runs in the repository's top folder, so the git commands below still find it.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+
 # Resolve node from PATH explicitly, needed on Windows where Git hooks
 # run in a minimal shell that may not inherit the user's PATH.
 NODE=$(command -v node 2>/dev/null || command -v node.exe 2>/dev/null)
