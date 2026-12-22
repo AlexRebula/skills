@@ -29,7 +29,7 @@ When the work starts from a ticket, name the branch `<type>/<YYYYMMDD>-<issue>-<
 
 Use /tdd where possible, at pre-agreed seams.
 
-Run typechecking regularly, single test files regularly, and the full test suite once at the end. That final full run is the quality gate run before the push (see "Quality gate" below), not an extra run beside it. In a repo with a `gate:full:status` script, it is `npm run gate:full`, run once before the push so the push skips by stamp. Elsewhere, check what the repo's pre-push hook runs (`.githooks/pre-push`, or the path in `git config core.hooksPath`): if it runs the quality gate, the push is the gate run, so do not also run the gate by hand; if it does not (some hooks only check the branch name), run the gate once by hand, then push.
+Run typechecking regularly and single test files regularly. Do not run the whole suite or the gate by hand: push, and the pre-push hook is the one full run (see "Quality gate" below). Check what the repo's pre-push hook runs (`.githooks/pre-push`, or the path in `git config core.hooksPath`); if it only checks the branch name and runs no gate, tell the owner instead of running a whole suite yourself.
 
 **A ticket with several tasks (a batch) is one branch, one push.** Commit after each task, but do not push between tasks: every push runs the pre-push gate. Push once, when every task is done and the independent-review gate below has passed, so review fixes land before the gate runs.
 
@@ -45,7 +45,7 @@ You still never merge, deploy, publish a release or change a live database on yo
 
 ## Quality gate
 
-Whenever this work runs the repo's quality gate, run the repo's smart (affected-only) gate when it has one (for example `npm run check:verify:smart`). Run the full gate only when the owner asks for it, or once per PR where the repo requires it (`gate:full:status`; see `create-pr`, Step 3b), and then before the first push so the push skips its own run. See the session guidelines, step 8.
+No session runs a whole test suite or a quality gate by hand. Run the typecheck and only the tests of the files you changed, then push: the pre-push hook is the one full run. A Markdown-only change never runs the full gate. `gate:full` runs only when the owner asks for it. See the session guidelines, step 8.
 
 ## Independent-review gate (required, not optional)
 
