@@ -1,6 +1,6 @@
 ---
 name: create-pr
-description: Prepare a branch for a pull request. Verify branch hygiene, run the quality gate, create the PR with a well-formed description via the gh CLI, and optionally request a review. Use when asked to "create pr <branch>", "open a PR for <branch>", or "create a pull request".
+description: Prepare a branch for a pull request. Verify branch hygiene, check the push gate's pass, create the PR with a well-formed description via the gh CLI, and optionally request a review. Use when asked to "create pr <branch>", "open a PR for <branch>", or "create a pull request".
 ---
 
 # Create PR
@@ -117,40 +117,19 @@ git rebase -i ${DEFAULT_BRANCH}
 git push --force-with-lease origin <branch>
 ```
 
-### Step 3: Run the quality gate
+### Step 3: Quality gate evidence
 
-**The same tree is never gated twice.** A gate run costs minutes. Decide which case you are in, in this order, and do only what that case says (Steps 1 and 2, the branch checks, always run):
+No session runs a whole test suite or a quality gate by hand. Run the typecheck and only the tests of the files you changed, then push: the pre-push hook is the one full run. A Markdown-only change never runs the full gate. `gate:full` runs only when the owner asks for it.
 
-1. **The repo's `package.json` has a `gate:full:status` script.** Run `npm run gate:full:status`. If it exits 0 for HEAD, the gate is done: skip the command below and Step 3b's run. If it exits 1, do not run the smart command below: go straight to Step 3b and run `gate:full` once (a full pass also covers the smart gate).
-2. **No `gate:full:status` script, and the pre-push hook already ran its gate and passed for this exact HEAD earlier in this session.** The gate is done: skip the command below and quote the hook's output in the report.
-3. **Otherwise**, run the gate command below once.
+The pre-push hook runs the repo's gate (the smart gate when it has one) once per push, and its pass is the evidence: do not run the gate command yourself. Before the PR opens:
 
-Say which case applied in the final report.
+1. Run the typecheck and only the tests of the files you changed.
+2. Push. Quote the hook's pass line for this exact HEAD in the report. If the branch is already pushed and the hook passed for this HEAD, there is nothing to run.
+3. If the repo's hook runs no gate (some only check the branch name), say so in the report and ask the owner. Do not run a whole suite to fill the gap.
 
-> **⚙️ Configurable (quality gate command):** The command below is a typical example. Replace it with your own gate command, and prefer its smart (affected-only) mode when the repo has one: run the full gate only when the owner asks, or once per PR in a repo with a two-tier gate (Step 3b). A quality gate is any command that exits 0 when formatting, linting, type-checking, and tests all pass. Common alternatives:
->
-> - `npm run lint && npm run typecheck && npm test`
-> - `pnpm check`
-> - `make ci`
+> **⚙️ Configurable (quality gate):** the repo's own pre-push hook and gate command decide what counts as a pass. A quality gate is any command that exits 0 when formatting, linting, type-checking, and tests all pass. The owner may run it by hand; a session does not.
 
-```sh
-# Replace with your project's quality gate command (smart mode when it has one)
-npm run check:verify:smart
-```
-
-Do not continue to Phase 1 if the gate fails. Fix the failures first.
-
-#### Step 3b: Full gate, once per PR (repos with a two-tier gate)
-
-If the repo's `package.json` has a `gate:full:status` script, the full gate must have passed for this exact tree before the PR opens:
-
-```sh
-npm run gate:full:status   # exit 0 + "full gate: PASSED for tree <hash>"; exit 1 when missing
-```
-
-If it exits 1, run `npm run gate:full` first (it runs the full gate and records the stamp; it takes minutes, so run it in the background) and re-check. Do not open the PR until `gate:full:status` exits 0. Keep the short tree hash from its output for the checklist. A commit made after the stamp, while the PR is not open yet (even a review fix), needs a new full run. **Once the PR is open, no commit does**: not a conflict resolution, not a merge from the base branch, not a review fix. Commit and push, and let the pre-push hook gate it; run the full gate again only when the owner asks. Repos without `gate:full:status` skip this step. If the repo has no commits to stamp or the tree is dirty, commit first.
-
-**Cheapest order: full gate before the push.** A full pass also records the stamp the pre-push hook checks, so running `npm run gate:full` before the branch's first push makes the push skip its gate, and Step 3 skips too: the PR costs one gate run, not two or three. When the branch is not pushed yet, run `gate:full` first (this is Step 3 case 1), then push, then go on to Phase 1.
+Do not continue to Phase 1 if the hook's gate failed. Fix the failures, then push again (a new push is a new hook run).
 
 ---
 
@@ -239,8 +218,7 @@ review threads are blocking vs tracked-deferred vs won't-fix. Reviewers apply TH
 
 ## Checklist
 
-- [ ] Quality gate passes
-- [ ] Full gate passed for this exact tree (`<short tree hash>`), only when the repo has `gate:full:status`
+- [ ] The pre-push hook's gate passed for this HEAD (no gate run by hand)
 - [ ] Tests added or updated where applicable
 - [ ] No secrets or credentials in changed files
 
@@ -342,8 +320,7 @@ Once the PR merges, run `/pr-merged <PR-number> <owner>/<repo>` to verify the me
 Report back with:
 
 - Phase 0 result: any commits moved or flag to skip hygiene next time
-- Quality gate result: pass / fail (if fail: what failed)
-- Full gate: the tree hash it passed for, or "not applicable" (no `gate:full:status` script)
+- Quality gate result: the pre-push hook's pass line for this HEAD, or fail (what failed). A full gate is not run unless the owner asked
 - PR URL and number
 - Draft or ready-for-review — always state which, not just when `draft` was passed
 - Whether a review was triggered
