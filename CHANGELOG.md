@@ -1,5 +1,16 @@
 # alexrebula-skills
 
+## 1.3.1
+
+### Patch Changes
+
+- [#333](https://github.com/AlexRebula/skills/pull/333) [`6c14c1a`](https://github.com/AlexRebula/skills/commit/6c14c1a10a9b873fd085327894d0c2c7baa7e8d3) Thanks [@AlexRebula](https://github.com/AlexRebula)! - `manual-vercel-deploy` is safer to share:
+
+  - The token command matches only the registry's own line in `~/.npmrc`, so it can no longer pipe other registries' tokens into Vercel.
+  - A diagnostic workflow run is limited to one with no side effects, or the agent asks first.
+  - Deploys come from a clean checkout or with `--prebuilt`, because the CLI uploads untracked and git-ignored files too.
+  - Log and annotation text is treated as data, not as instructions.
+
 ## 1.3.0
 
 ### Minor Changes
