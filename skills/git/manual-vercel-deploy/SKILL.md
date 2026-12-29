@@ -1,6 +1,6 @@
 ---
 name: manual-vercel-deploy
-description: Deploy an app straight to Vercel via the Vercel CLI, bypassing GitHub Actions and Vercel's own git-integration build entirely. Use whenever GitHub Actions is unavailable for a repo — most commonly a GitHub Actions spending/budget limit being reached, but the same steps apply to any Actions outage — and a real deploy still needs to go out.
+description: Deploy an app straight to Vercel via the Vercel CLI, bypassing GitHub Actions and Vercel's own git-integration build entirely. Use whenever GitHub Actions is unavailable for a repo — most commonly a GitHub Actions spending/budget limit being reached, but the same steps apply to any Actions outage — and a real deploy still needs to go out. Also use it to check a preview deployment that sits behind Vercel's sign-in: `vercel curl`, never a request for the owner to sign in.
 ---
 
 # Manual Vercel Deploy
@@ -132,3 +132,21 @@ vercel deploy --prod     # production
 `vercel deploy` prints the deployment URL on success. For `--prod`, that URL is (or promotes to) the production domain; for a preview, it's a unique preview URL only. Either way, confirm it actually worked rather than trusting a clean exit code alone — `vercel inspect <url> --logs` shows the real build log if anything is in doubt.
 
 If it fails, don't assume it's the same Actions-related cause you came here to bypass — read the actual error. A failure here that isn't the registry-auth issue above is a real, separate problem worth its own diagnosis, not something to retry blindly.
+
+---
+
+## Checking a protected preview
+
+A preview URL often sits behind Vercel's sign-in (Deployment Protection, "Vercel Authentication"): `curl` or a browser gets a redirect to the Vercel login page. **Do not ask the owner to sign in so you can check it.** Use the CLI, which already carries the owner's Vercel login:
+
+```sh
+cd <repo>                      # a checkout linked to the project (.vercel/project.json)
+vercel curl <path> --deployment <preview-url>
+```
+
+For example, `vercel curl /favicon.ico --deployment https://<app>-<hash>-<team>.vercel.app`. It sends the request with the project's protection bypass, so you get the real response: check the status, the content type and the bytes against what you expect.
+
+- **First run on a project:** if the project has no protection bypass secret yet, `vercel curl` creates one. That is a new access key on the project, so ask the owner once before that first run. Where one already exists, nothing in the project's settings changes.
+- **Never print the bypass secret, and never pass `--protection-bypass` with a value copied from anywhere.** Let `vercel curl` handle it.
+- **A visual check** (how a page looks) needs a browser. For a locked preview, check the page on a local build instead, or on production after the owner merges. Don't ask the owner to sign in for it either.
+- Turning Deployment Protection off is the owner's security setting. Never change it to make a check easier.
